@@ -1,5 +1,6 @@
 #include "ui/SceneRulePage.h"
 
+#include <QCheckBox>
 #include <QDateTime>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -21,11 +22,14 @@ SceneRulePage::SceneRulePage(SmartHomeController *controller, QWidget *parent)
     setupUi();
 
     connect(m_controller, &SmartHomeController::scenesChanged, this, &SceneRulePage::refreshScenes);
+    connect(m_controller, &SmartHomeController::rulesChanged, this, &SceneRulePage::refreshRules);
     connect(m_controller, &SmartHomeController::devicesChanged, this, &SceneRulePage::refreshDeviceChoices);
     connect(m_controller, &SmartHomeController::sceneExecutionUpdated, this, &SceneRulePage::onSceneExecutionUpdated);
+    connect(m_controller, &SmartHomeController::ruleTriggered, this, &SceneRulePage::onRuleTriggered);
 
     refreshDeviceChoices();
     refreshScenes();
+    refreshRules();
 }
 
 void SceneRulePage::setupUi()
@@ -35,6 +39,7 @@ void SceneRulePage::setupUi()
 
     m_tabs = new QTabWidget(this);
     m_tabs->addTab(buildSceneTab(), QStringLiteral("场景一键联动与自定义编辑"));
+    m_tabs->addTab(buildRuleTab(), QStringLiteral("自动化联动规则与定时任务"));
     root->addWidget(m_tabs);
 }
 
@@ -145,27 +150,162 @@ QWidget *SceneRulePage::buildSceneTab()
     return tab;
 }
 
+QWidget *SceneRulePage::buildRuleTab()
+{
+    auto *tab = new QWidget(m_tabs);
+    auto *root = new QHBoxLayout(tab);
+    root->setContentsMargins(12, 12, 12, 12);
+    root->setSpacing(14);
+
+    // Left: Active Rules Table + Trigger Log
+    auto *leftBox = new QGroupBox(QStringLiteral("已配置的自动化规则与定时任务"), tab);
+    auto *leftLay = new QVBoxLayout(leftBox);
+
+    m_ruleTable = new QTableWidget(leftBox);
+    m_ruleTable->setColumnCount(6);
+    m_ruleTable->setHorizontalHeaderLabels({
+        QStringLiteral("启用"), QStringLiteral("规则名称"), QStringLiteral("触发条件"),
+        QStringLiteral("冷却(秒)"), QStringLiteral("目标设备"), QStringLiteral("执行命令")
+    });
+    m_ruleTable->horizontalHeader()->setStretchLastSection(true);
+    m_ruleTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_ruleTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_ruleTable->verticalHeader()->setVisible(false);
+    m_ruleTable->setColumnWidth(0, 56);
+    m_ruleTable->setColumnWidth(1, 150);
+    m_ruleTable->setColumnWidth(2, 185);
+    m_ruleTable->setColumnWidth(3, 72);
+    m_ruleTable->setColumnWidth(4, 130);
+    leftLay->addWidget(m_ruleTable, 2);
+
+    auto *delRuleBtn = new QPushButton(QStringLiteral("删除选中规则"), leftBox);
+    delRuleBtn->setProperty("danger", true);
+    delRuleBtn->setMaximumWidth(140);
+    leftLay->addWidget(delRuleBtn);
+
+    auto *trigLbl = new QLabel(QStringLiteral("规则实时触发记录："), leftBox);
+    trigLbl->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    m_ruleTriggerLog = new QPlainTextEdit(leftBox);
+    m_ruleTriggerLog->setReadOnly(true);
+    m_ruleTriggerLog->setMaximumHeight(140);
+    leftLay->addWidget(trigLbl);
+    leftLay->addWidget(m_ruleTriggerLog);
+
+    // Right: Add Rule Form
+    auto *rightBox = new QGroupBox(QStringLiteral("新增联动规则 / 定时任务"), tab);
+    auto *rightLay = new QVBoxLayout(rightBox);
+    auto *form = new QFormLayout();
+    form->setSpacing(9);
+
+    m_ruleNameEdit = new QLineEdit(rightBox);
+    m_ruleNameEdit->setPlaceholderText(QStringLiteral("例如：书房高温自动开风扇"));
+    form->addRow(QStringLiteral("规则名称:"), m_ruleNameEdit);
+
+    m_ruleTriggerTypeCombo = new QComboBox(rightBox);
+    m_ruleTriggerTypeCombo->addItem(QStringLiteral("环境/传感器阈值触发"), QStringLiteral("threshold"));
+    m_ruleTriggerTypeCombo->addItem(QStringLiteral("每日定时任务触发"), QStringLiteral("schedule"));
+    form->addRow(QStringLiteral("触发类型:"), m_ruleTriggerTypeCombo);
+
+    m_ruleRoomCombo = new QComboBox(rightBox);
+    m_ruleRoomCombo->addItems({QStringLiteral("全部房间"), QStringLiteral("客厅"), QStringLiteral("卧室"), QStringLiteral("书房"), QStringLiteral("阳台"), QStringLiteral("餐厅")});
+    form->addRow(QStringLiteral("监测房间:"), m_ruleRoomCombo);
+
+    m_ruleMetricCombo = new QComboBox(rightBox);
+    m_ruleMetricCombo->addItem(QStringLiteral("温度 (℃)"), QStringLiteral("temperature"));
+    m_ruleMetricCombo->addItem(QStringLiteral("湿度 (%RH)"), QStringLiteral("humidity"));
+    m_ruleMetricCombo->addItem(QStringLiteral("光照强度 (lx)"), QStringLiteral("illuminance"));
+    m_ruleMetricCombo->addItem(QStringLiteral("实时功率 (W)"), QStringLiteral("power_w"));
+    m_ruleMetricCombo->addItem(QStringLiteral("土壤湿度 (%)"), QStringLiteral("soil_moisture"));
+    m_ruleMetricCombo->addItem(QStringLiteral("水箱水位 (%)"), QStringLiteral("water_level"));
+    form->addRow(QStringLiteral("监测指标:"), m_ruleMetricCombo);
+
+    auto *condRow = new QHBoxLayout();
+    m_ruleOpCombo = new QComboBox(rightBox);
+    m_ruleOpCombo->addItems({QStringLiteral(">"), QStringLiteral(">="), QStringLiteral("<"), QStringLiteral("<=")});
+    m_ruleThresholdSpin = new QDoubleSpinBox(rightBox);
+    m_ruleThresholdSpin->setRange(-20.0, 10000.0);
+    m_ruleThresholdSpin->setValue(28.0);
+    condRow->addWidget(m_ruleOpCombo);
+    condRow->addWidget(m_ruleThresholdSpin, 1);
+    form->addRow(QStringLiteral("阈值条件:"), condRow);
+
+    m_ruleTimeEdit = new QTimeEdit(QTime(22, 30), rightBox);
+    m_ruleTimeEdit->setDisplayFormat(QStringLiteral("HH:mm"));
+    m_ruleTimeEdit->setEnabled(false);
+    form->addRow(QStringLiteral("定时时间:"), m_ruleTimeEdit);
+
+    m_ruleCooldownSpin = new QSpinBox(rightBox);
+    m_ruleCooldownSpin->setRange(5, 3600);
+    m_ruleCooldownSpin->setValue(25);
+    m_ruleCooldownSpin->setSuffix(QStringLiteral(" 秒"));
+    form->addRow(QStringLiteral("防抖冷却:"), m_ruleCooldownSpin);
+
+    m_ruleTargetDeviceCombo = new QComboBox(rightBox);
+    m_ruleTargetActionCombo = new QComboBox(rightBox);
+    m_ruleTargetActionCombo->addItem(QStringLiteral("开灯 75%"), QStringLiteral("set_light|{\"power\":true,\"brightness\":75}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("关灯"), QStringLiteral("set_light|{\"power\":false,\"brightness\":0}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("窗帘遮阳 20%"), QStringLiteral("set_position|{\"position\":20,\"source\":\"auto\"}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("窗帘全开 100%"), QStringLiteral("set_position|{\"position\":100,\"source\":\"auto\"}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("开启空调 24℃"), QStringLiteral("set_ac|{\"power\":true,\"target_temp\":24,\"mode\":\"cool\"}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("关闭空调"), QStringLiteral("set_ac|{\"power\":false}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("开启风扇 2档"), QStringLiteral("set_fan|{\"power\":true,\"speed\":2}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("植物自动灌溉 5秒"), QStringLiteral("irrigate|{\"pump_on\":true,\"duration_sec\":5}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("启动补水泵"), QStringLiteral("set_pump|{\"pump_on\":true}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("宠物定时投喂 30g"), QStringLiteral("feed|{\"grams\":30}"));
+    form->addRow(QStringLiteral("联动设备:"), m_ruleTargetDeviceCombo);
+    form->addRow(QStringLiteral("联动动作:"), m_ruleTargetActionCombo);
+
+    rightLay->addLayout(form);
+    rightLay->addStretch();
+
+    auto *addRuleBtn = new QPushButton(QStringLiteral("保存并启用规则"), rightBox);
+    rightLay->addWidget(addRuleBtn);
+
+    root->addWidget(leftBox, 3);
+    root->addWidget(rightBox, 2);
+
+    connect(m_ruleTriggerTypeCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() {
+        const bool isSched = m_ruleTriggerTypeCombo->currentData().toString() == QStringLiteral("schedule");
+        m_ruleTimeEdit->setEnabled(isSched);
+        m_ruleRoomCombo->setEnabled(!isSched);
+        m_ruleMetricCombo->setEnabled(!isSched);
+        m_ruleOpCombo->setEnabled(!isSched);
+        m_ruleThresholdSpin->setEnabled(!isSched);
+    });
+    connect(addRuleBtn, &QPushButton::clicked, this, &SceneRulePage::onAddRule);
+    connect(delRuleBtn, &QPushButton::clicked, this, &SceneRulePage::onDeleteSelectedRule);
+
+    return tab;
+}
+
 void SceneRulePage::refreshDeviceChoices()
 {
-    m_actionDeviceCombo->clear();
-    const auto devs = m_controller->allDevices();
-    if (devs.isEmpty()) {
-        // Fallback default IDs before simulator connects
-        m_actionDeviceCombo->addItem(QStringLiteral("客厅主灯 (light_living_01)"), QStringLiteral("light_living_01"));
-        m_actionDeviceCombo->addItem(QStringLiteral("卧室吸顶灯 (light_bedroom_01)"), QStringLiteral("light_bedroom_01"));
-        m_actionDeviceCombo->addItem(QStringLiteral("客厅电动窗帘 (curtain_living_01)"), QStringLiteral("curtain_living_01"));
-        m_actionDeviceCombo->addItem(QStringLiteral("客厅变频空调 (ac_living_01)"), QStringLiteral("ac_living_01"));
-        m_actionDeviceCombo->addItem(QStringLiteral("书房循环扇 (fan_study_01)"), QStringLiteral("fan_study_01"));
-        return;
-    }
-    for (const auto &d : devs) {
-        if (d.type == DeviceType::Light || d.type == DeviceType::Curtain
-            || d.type == DeviceType::AirConditioner || d.type == DeviceType::Fan
-            || d.type == DeviceType::PlantMonitor || d.type == DeviceType::WaterTank
-            || d.type == DeviceType::PetFeeder) {
-            m_actionDeviceCombo->addItem(QStringLiteral("%1 - %2 (%3)").arg(d.room, d.name, d.deviceId), d.deviceId);
+    auto populate = [&](QComboBox *combo) {
+        if (!combo) return;
+        combo->clear();
+        const auto devs = m_controller->allDevices();
+        if (devs.isEmpty()) {
+            combo->addItem(QStringLiteral("客厅主灯 (light_living_01)"), QStringLiteral("light_living_01"));
+            combo->addItem(QStringLiteral("卧室吸顶灯 (light_bedroom_01)"), QStringLiteral("light_bedroom_01"));
+            combo->addItem(QStringLiteral("客厅电动窗帘 (curtain_living_01)"), QStringLiteral("curtain_living_01"));
+            combo->addItem(QStringLiteral("客厅变频空调 (ac_living_01)"), QStringLiteral("ac_living_01"));
+            combo->addItem(QStringLiteral("书房循环扇 (fan_study_01)"), QStringLiteral("fan_study_01"));
+            combo->addItem(QStringLiteral("阳台盆栽灌溉 (plant_balcony_01)"), QStringLiteral("plant_balcony_01"));
+            combo->addItem(QStringLiteral("阳台蓄水箱 (water_balcony_01)"), QStringLiteral("water_balcony_01"));
+            combo->addItem(QStringLiteral("智能宠物喂食器 (pet_dining_01)"), QStringLiteral("pet_dining_01"));
+            return;
         }
-    }
+        for (const auto &d : devs) {
+            if (d.type == DeviceType::Light || d.type == DeviceType::Curtain
+                || d.type == DeviceType::AirConditioner || d.type == DeviceType::Fan
+                || d.type == DeviceType::PlantMonitor || d.type == DeviceType::WaterTank
+                || d.type == DeviceType::PetFeeder) {
+                combo->addItem(QStringLiteral("%1 - %2 (%3)").arg(d.room, d.name, d.deviceId), d.deviceId);
+            }
+        }
+    };
+    populate(m_actionDeviceCombo);
+    populate(m_ruleTargetDeviceCombo);
 }
 
 void SceneRulePage::refreshScenes()
@@ -275,6 +415,86 @@ void SceneRulePage::onSceneExecutionUpdated(const QString &, const QString &summ
 {
     m_sceneExecLog->appendPlainText(
         QStringLiteral("[%1] %2").arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")), summary));
+}
+
+void SceneRulePage::refreshRules()
+{
+    if (!m_ruleTable) return;
+    const auto rules = m_controller->allRules();
+    m_ruleTable->setRowCount(rules.size());
+    for (int i = 0; i < rules.size(); ++i) {
+        const auto &r = rules.at(i);
+        auto *chk = new QCheckBox(m_ruleTable);
+        chk->setChecked(r.enabled);
+        const QString rid = r.ruleId;
+        connect(chk, &QCheckBox::toggled, this, [this, rid](bool on) {
+            m_controller->setRuleEnabled(rid, on);
+        });
+        m_ruleTable->setCellWidget(i, 0, chk);
+
+        auto *nameItem = new QTableWidgetItem(r.name);
+        nameItem->setData(Qt::UserRole, r.ruleId);
+        m_ruleTable->setItem(i, 1, nameItem);
+
+        const QString condText = (r.triggerType == QStringLiteral("schedule"))
+            ? QStringLiteral("每日定时 %1").arg(r.scheduleTime)
+            : QStringLiteral("%1 %2 %3 %4").arg(r.room, r.metric, r.op).arg(r.threshold, 0, 'f', 1);
+        m_ruleTable->setItem(i, 2, new QTableWidgetItem(condText));
+        m_ruleTable->setItem(i, 3, new QTableWidgetItem(QString::number(r.cooldownSec)));
+        m_ruleTable->setItem(i, 4, new QTableWidgetItem(r.targetDeviceId));
+        m_ruleTable->setItem(i, 5, new QTableWidgetItem(
+            QStringLiteral("%1 %2").arg(r.targetCommand, QString::fromUtf8(QJsonDocument(r.targetParams).toJson(QJsonDocument::Compact)))));
+    }
+}
+
+void SceneRulePage::onAddRule()
+{
+    const QString name = m_ruleNameEdit->text().trimmed();
+    const QString devId = m_ruleTargetDeviceCombo->currentData().toString();
+    const QString preset = m_ruleTargetActionCombo->currentData().toString();
+    if (name.isEmpty() || devId.isEmpty() || !preset.contains('|')) {
+        QMessageBox::warning(this, QStringLiteral("提示"), QStringLiteral("请填写规则名称并选择联动目标设备与动作。"));
+        return;
+    }
+
+    const int sep = preset.indexOf('|');
+    AutomationRule r;
+    r.ruleId = QStringLiteral("rule_") + QUuid::createUuid().toString(QUuid::Id128).left(8);
+    r.name = name;
+    r.enabled = true;
+    r.triggerType = m_ruleTriggerTypeCombo->currentData().toString();
+    r.room = m_ruleRoomCombo->currentText();
+    r.metric = m_ruleMetricCombo->currentData().toString();
+    r.op = m_ruleOpCombo->currentText();
+    r.threshold = m_ruleThresholdSpin->value();
+    r.scheduleTime = m_ruleTimeEdit->time().toString(QStringLiteral("HH:mm"));
+    r.cooldownSec = m_ruleCooldownSpin->value();
+    r.targetDeviceId = devId;
+    r.targetCommand = preset.left(sep);
+    r.targetParams = QJsonDocument::fromJson(preset.mid(sep + 1).toUtf8()).object();
+
+    if (m_controller->saveRule(r)) {
+        m_ruleNameEdit->clear();
+        m_ruleTriggerLog->appendPlainText(QStringLiteral("[%1] 已新增规则：%2")
+                                              .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")), r.name));
+    }
+}
+
+void SceneRulePage::onDeleteSelectedRule()
+{
+    const int row = m_ruleTable->currentRow();
+    if (row < 0) return;
+    if (auto *item = m_ruleTable->item(row, 1)) {
+        m_controller->deleteRule(item->data(Qt::UserRole).toString());
+    }
+}
+
+void SceneRulePage::onRuleTriggered(const QString &ruleName, const QString &detail)
+{
+    if (!m_ruleTriggerLog) return;
+    m_ruleTriggerLog->appendPlainText(
+        QStringLiteral("[%1] 触发规则【%2】：%3")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")), ruleName, detail));
 }
 
 } // namespace SmartHome

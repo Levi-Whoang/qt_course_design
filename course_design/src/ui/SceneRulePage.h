@@ -3,6 +3,7 @@
 #include "core/SmartHomeController.h"
 
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -10,6 +11,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTimeEdit>
 #include <QWidget>
 
 namespace SmartHome {
@@ -28,9 +30,15 @@ private slots:
     void onDeleteSelectedScene();
     void onSceneExecutionUpdated(const QString &sceneName, const QString &summary, bool finished);
 
+    void refreshRules();
+    void onAddRule();
+    void onDeleteSelectedRule();
+    void onRuleTriggered(const QString &ruleName, const QString &detail);
+
 private:
     void setupUi();
     QWidget *buildSceneTab();
+    QWidget *buildRuleTab();
     void refreshDeviceChoices();
 
     SmartHomeController *m_controller = nullptr;
@@ -49,6 +57,20 @@ private:
     QComboBox *m_actionPresetCombo = nullptr;
     QList<SceneAction> m_draftActions;
     QListWidget *m_draftActionList = nullptr;
+
+    // Rule tab widgets
+    QTableWidget *m_ruleTable = nullptr;
+    QPlainTextEdit *m_ruleTriggerLog = nullptr;
+    QLineEdit *m_ruleNameEdit = nullptr;
+    QComboBox *m_ruleTriggerTypeCombo = nullptr;
+    QComboBox *m_ruleRoomCombo = nullptr;
+    QComboBox *m_ruleMetricCombo = nullptr;
+    QComboBox *m_ruleOpCombo = nullptr;
+    QDoubleSpinBox *m_ruleThresholdSpin = nullptr;
+    QTimeEdit *m_ruleTimeEdit = nullptr;
+    QSpinBox *m_ruleCooldownSpin = nullptr;
+    QComboBox *m_ruleTargetDeviceCombo = nullptr;
+    QComboBox *m_ruleTargetActionCombo = nullptr;
 };
 
 } // namespace SmartHome
