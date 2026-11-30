@@ -35,6 +35,9 @@ qt_add_executable(SmartHomeClient
     src/main.cpp
     src/storage/DatabaseManager.h
     src/storage/DatabaseManager.cpp
+    src/comm/ICommAdapter.h
+    src/comm/TcpCommServer.h
+    src/comm/TcpCommServer.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )
