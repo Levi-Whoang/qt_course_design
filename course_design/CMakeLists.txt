@@ -55,6 +55,8 @@ qt_add_executable(SmartHomeClient
     src/ui/DeviceControlPage.cpp
     src/ui/SceneRulePage.h
     src/ui/SceneRulePage.cpp
+    src/ui/SecurityAlertPage.h
+    src/ui/SecurityAlertPage.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )

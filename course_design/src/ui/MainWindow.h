@@ -13,6 +13,7 @@ class StatusIndicator;
 class DashboardPage;
 class DeviceControlPage;
 class SceneRulePage;
+class SecurityAlertPage;
 }
 
 class MainWindow : public QMainWindow {
@@ -50,4 +51,5 @@ private:
     SmartHome::DashboardPage *m_dashboardPage = nullptr;
     SmartHome::DeviceControlPage *m_deviceControlPage = nullptr;
     SmartHome::SceneRulePage *m_sceneRulePage = nullptr;
+    SmartHome::SecurityAlertPage *m_securityAlertPage = nullptr;
 };
