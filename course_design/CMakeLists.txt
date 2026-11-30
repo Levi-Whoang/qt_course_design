@@ -15,6 +15,10 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Sql Test)
 # Shared common library (protocol, domain types, utilities)
 add_library(SmartHomeCommon STATIC
     src/common/AppInfo.h
+    src/common/DeviceTypes.h
+    src/common/DeviceTypes.cpp
+    src/common/ProtocolMessage.h
+    src/common/ProtocolMessage.cpp
 )
 set_target_properties(SmartHomeCommon PROPERTIES LINKER_LANGUAGE CXX)
 target_include_directories(SmartHomeCommon PUBLIC
