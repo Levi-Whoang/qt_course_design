@@ -42,15 +42,16 @@ bool SmartHomeController::initialize(const QString &dbPath, quint16 tcpPort, QSt
     m_scenes = m_db.loadAllScenes();
     m_rules = m_db.loadAllRules();
 
+    emit devicesChanged();
+    emit alertsChanged();
+    emit scenesChanged();
+    emit rulesChanged();
+
     if (!m_commServer.start(tcpPort, errorOut)) {
         return false;
     }
 
     m_scheduleTimer.start();
-    emit devicesChanged();
-    emit alertsChanged();
-    emit scenesChanged();
-    emit rulesChanged();
     return true;
 }
 

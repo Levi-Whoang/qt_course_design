@@ -15,9 +15,19 @@ DashboardPage::DashboardPage(SmartHomeController *controller, QWidget *parent)
 {
     setupUi();
 
-    connect(m_controller, &SmartHomeController::devicesChanged, this, &DashboardPage::refreshAll);
-    connect(m_controller, &SmartHomeController::deviceUpdated, this, [this](const DeviceInfo &) { refreshAll(); });
-    connect(m_controller, &SmartHomeController::alertsChanged, this, &DashboardPage::refreshAll);
+    m_refreshTimer.setSingleShot(true);
+    m_refreshTimer.setInterval(350);
+    connect(&m_refreshTimer, &QTimer::timeout, this, &DashboardPage::refreshAll);
+
+    auto scheduleRefresh = [this]() {
+        if (!m_refreshTimer.isActive()) {
+            m_refreshTimer.start();
+        }
+    };
+
+    connect(m_controller, &SmartHomeController::devicesChanged, this, scheduleRefresh);
+    connect(m_controller, &SmartHomeController::deviceUpdated, this, [scheduleRefresh](const DeviceInfo &) { scheduleRefresh(); });
+    connect(m_controller, &SmartHomeController::alertsChanged, this, scheduleRefresh);
     connect(m_controller, &SmartHomeController::scenesChanged, this, &DashboardPage::refreshScenes);
     connect(m_controller, &SmartHomeController::sceneExecutionUpdated, this, &DashboardPage::onSceneExecutionUpdated);
 
@@ -70,9 +80,10 @@ void DashboardPage::setupUi()
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setStyleSheet(QStringLiteral("background: transparent;"));
 
     m_roomsContainer = new QWidget(scroll);
+    m_roomsContainer->setStyleSheet(QStringLiteral("QWidget#RoomsContainer { background: transparent; }"));
+    m_roomsContainer->setObjectName(QStringLiteral("RoomsContainer"));
     m_roomsGrid = new QGridLayout(m_roomsContainer);
     m_roomsGrid->setContentsMargins(0, 0, 0, 0);
     m_roomsGrid->setSpacing(14);
@@ -83,8 +94,9 @@ void DashboardPage::setupUi()
 QWidget *DashboardPage::createKpiCard(const QString &title, const QString &accentColor, QLabel **valueOut, QLabel **subOut)
 {
     auto *card = new QFrame(this);
+    card->setObjectName(QStringLiteral("KpiCard"));
     card->setProperty("card", true);
-    card->setStyleSheet(QStringLiteral("QFrame { background:#ffffff; border:1px solid #e2e8f0; border-top: 3px solid %1; border-radius:10px; }").arg(accentColor));
+    card->setStyleSheet(QStringLiteral("QFrame#KpiCard { background:#ffffff; border:1px solid #e2e8f0; border-top: 3px solid %1; border-radius:10px; }").arg(accentColor));
     auto *lay = new QVBoxLayout(card);
     lay->setContentsMargins(16, 14, 16, 14);
     lay->setSpacing(6);
@@ -177,7 +189,10 @@ void DashboardPage::refreshAll()
 void DashboardPage::rebuildRoomCards()
 {
     while (QLayoutItem *item = m_roomsGrid->takeAt(0)) {
-        if (item->widget()) item->widget()->deleteLater();
+        if (QWidget *w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
         delete item;
     }
 

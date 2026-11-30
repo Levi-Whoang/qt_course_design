@@ -5,6 +5,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QTimer>
 #include <QWidget>
 
 namespace SmartHome {
@@ -44,6 +45,7 @@ private:
 
     QWidget *m_roomsContainer = nullptr;
     QGridLayout *m_roomsGrid = nullptr;
+    QTimer m_refreshTimer;
 };
 
 } // namespace SmartHome

@@ -171,7 +171,8 @@ void SecurityAlertPage::refreshSecuritySensors()
         if (d.type != DeviceType::DoorSensor && d.type != DeviceType::PirSensor) continue;
         ++count;
         auto *tile = new QFrame(this);
-        tile->setStyleSheet(QStringLiteral("QFrame { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; }"));
+        tile->setObjectName(QStringLiteral("SensorTile"));
+        tile->setStyleSheet(QStringLiteral("QFrame#SensorTile { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; }"));
         auto *lay = new QHBoxLayout(tile);
         lay->setContentsMargins(12, 8, 12, 8);
         auto *dot = new StatusIndicator(tile);

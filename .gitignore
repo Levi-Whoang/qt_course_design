@@ -24,3 +24,7 @@ CMakeLists.txt.user*
 Thumbs.db
 .vscode/
 .idea/
+
+# Local course planning docs (keep locally, do not track in Git)
+需求分析.md
+提交材料清单.md

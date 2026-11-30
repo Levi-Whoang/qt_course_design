@@ -29,8 +29,6 @@ MainWindow::MainWindow(QWidget *parent)
     resize(1360, 840);
     setMinimumSize(1080, 680);
 
-    qApp->setStyleSheet(Theme::appStyleSheet());
-
     setupUi();
 
     connect(m_controller.commServer(), &TcpCommServer::listeningStateChanged, this, &MainWindow::onListeningChanged);
@@ -39,14 +37,17 @@ MainWindow::MainWindow(QWidget *parent)
     connect(&m_controller, &SmartHomeController::securityStateChanged, this, &MainWindow::onSecurityChanged);
     connect(&m_controller, &SmartHomeController::commandFeedback, this, &MainWindow::onCommandFeedback);
 
-    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dataDir);
-    const QString dbPath = QDir(dataDir).filePath(QStringLiteral("smarthome.db"));
-
+    QString dbPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("smarthome.db"));
     QString err;
     if (!m_controller.initialize(dbPath, kDefaultTcpPort, &err)) {
-        statusBar()->showMessage(QStringLiteral("初始化警告: %1").arg(err), 10000);
-    } else {
+        const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(dataDir);
+        dbPath = QDir(dataDir).filePath(QStringLiteral("smarthome.db"));
+        if (!m_controller.initialize(dbPath, kDefaultTcpPort, &err)) {
+            statusBar()->showMessage(QStringLiteral("初始化警告: %1").arg(err), 10000);
+        }
+    }
+    if (m_controller.commServer()->isRunning()) {
         // Launch dedicated QThread worker for non-blocking SQLite batch writes
         m_storageWorker = new AsyncStorageWorker();
         m_storageWorker->moveToThread(&m_storageThread);
@@ -149,9 +150,11 @@ void MainWindow::setupUi()
     m_tcpStatusLabel->setStyleSheet(QStringLiteral("color: #334155; font-weight: 500;"));
 
     m_securityBadge = new QLabel(QStringLiteral("安防: 撤防中"), topBar);
-    m_securityBadge->setStyleSheet(QStringLiteral("padding: 4px 10px; border-radius: 12px; background: #e2e8f0; color: #334155; font-weight: 600;"));
+    m_securityBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_securityBadge->setStyleSheet(QStringLiteral("padding: 5px 12px; border-radius: 12px; background: #e2e8f0; color: #334155; font-weight: 600;"));
 
     m_alertBadgeBtn = new QPushButton(QStringLiteral("待处理告警: 0"), topBar);
+    m_alertBadgeBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_alertBadgeBtn->setCursor(Qt::PointingHandCursor);
     connect(m_alertBadgeBtn, &QPushButton::clicked, this, [this]() { switchToPage(4); });
 
@@ -203,6 +206,10 @@ void MainWindow::onNavClicked(int index)
         m_navButtons[i]->setProperty("active", i == index);
         m_navButtons[i]->style()->unpolish(m_navButtons[i]);
         m_navButtons[i]->style()->polish(m_navButtons[i]);
+    }
+    if (QWidget *cur = m_stack->currentWidget()) {
+        cur->updateGeometry();
+        cur->repaint();
     }
 }
 

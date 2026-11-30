@@ -100,12 +100,12 @@ void DeviceControlPage::setupUi()
     m_tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_tableView->horizontalHeader()->setStretchLastSection(false);
     m_tableView->horizontalHeader()->setSectionResizeMode(DeviceTableModel::ColSummary, QHeaderView::Stretch);
-    m_tableView->setColumnWidth(DeviceTableModel::ColStatus, 86);
-    m_tableView->setColumnWidth(DeviceTableModel::ColName, 145);
-    m_tableView->setColumnWidth(DeviceTableModel::ColRoom, 78);
-    m_tableView->setColumnWidth(DeviceTableModel::ColType, 115);
-    m_tableView->setColumnWidth(DeviceTableModel::ColHealth, 70);
-    m_tableView->setColumnWidth(DeviceTableModel::ColLastSeen, 86);
+    m_tableView->setColumnWidth(DeviceTableModel::ColStatus, 74);
+    m_tableView->setColumnWidth(DeviceTableModel::ColName, 125);
+    m_tableView->setColumnWidth(DeviceTableModel::ColRoom, 64);
+    m_tableView->setColumnWidth(DeviceTableModel::ColType, 102);
+    m_tableView->setColumnWidth(DeviceTableModel::ColHealth, 62);
+    m_tableView->setColumnWidth(DeviceTableModel::ColLastSeen, 76);
 
     auto *detailCard = new QFrame(splitter);
     detailCard->setProperty("card", true);

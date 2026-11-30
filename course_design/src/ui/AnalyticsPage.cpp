@@ -60,6 +60,7 @@ void AnalyticsPage::setupUi()
     m_overloadSpin = new QDoubleSpinBox(bar);
     m_overloadSpin->setRange(200.0, 10000.0);
     m_overloadSpin->setSingleStep(100.0);
+    m_overloadSpin->setMinimumWidth(112);
     m_overloadSpin->setValue(m_controller->overloadThresholdW());
     m_overloadSpin->setSuffix(QStringLiteral(" W"));
 
