@@ -59,6 +59,10 @@ qt_finalize_executable(SmartHomeClient)
 qt_add_executable(SmartHomeSimulator
     MANUAL_FINALIZATION
     src/simulator/sim_main.cpp
+    src/simulator/VirtualDevice.h
+    src/simulator/VirtualDevice.cpp
+    src/simulator/SimulatorEngine.h
+    src/simulator/SimulatorEngine.cpp
     src/simulator/SimulatorWindow.h
     src/simulator/SimulatorWindow.cpp
 )
