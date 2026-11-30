@@ -1,0 +1,81 @@
+#pragma once
+
+#include "core/DeviceTableModel.h"
+#include "core/SmartHomeController.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSlider>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QTableView>
+#include <QWidget>
+
+namespace SmartHome {
+
+class StatusIndicator;
+
+class DeviceControlPage : public QWidget {
+    Q_OBJECT
+public:
+    explicit DeviceControlPage(SmartHomeController *controller, QWidget *parent = nullptr);
+
+    void selectRoomFilter(const QString &room);
+
+private slots:
+    void syncAllDevices();
+    void onDeviceUpdated(const SmartHome::DeviceInfo &device);
+    void onSelectionChanged();
+    void onCommandFeedback(qint64 seq, const QString &deviceId, const QString &status, const QString &message);
+
+private:
+    void setupUi();
+    void buildLightPanel();
+    void buildCurtainPanel();
+    void refreshRoomCombo();
+    void updateDetailPanel(const DeviceInfo &device);
+
+    SmartHomeController *m_controller = nullptr;
+    DeviceTableModel m_model;
+    DeviceFilterProxyModel m_proxyModel;
+    QString m_selectedDeviceId;
+
+    // Filter controls
+    QComboBox *m_roomFilter = nullptr;
+    QComboBox *m_typeFilter = nullptr;
+    QComboBox *m_statusFilter = nullptr;
+    QLineEdit *m_keywordFilter = nullptr;
+    QTableView *m_tableView = nullptr;
+
+    // Detail header
+    StatusIndicator *m_detailDot = nullptr;
+    QLabel *m_detailName = nullptr;
+    QLabel *m_detailMeta = nullptr;
+    QLabel *m_feedbackLabel = nullptr;
+
+    // Per-type control stack
+    QStackedWidget *m_controlStack = nullptr;
+    QLabel *m_genericInfoLabel = nullptr;
+
+    // Light controls (Page 1)
+    QCheckBox *m_lightPowerChk = nullptr;
+    QSlider *m_lightBrightSlider = nullptr;
+    QLabel *m_lightBrightVal = nullptr;
+    QSlider *m_lightColorSlider = nullptr;
+    QLabel *m_lightColorVal = nullptr;
+    QSpinBox *m_lightTimerSpin = nullptr;
+    QLabel *m_lightStatsLabel = nullptr;
+
+    // Curtain controls (Page 2)
+    QProgressBar *m_curtainPosBar = nullptr;
+    QSlider *m_curtainSlider = nullptr;
+    QLabel *m_curtainSliderVal = nullptr;
+    QLabel *m_curtainMotorLabel = nullptr;
+};
+
+} // namespace SmartHome

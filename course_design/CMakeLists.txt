@@ -51,6 +51,8 @@ qt_add_executable(SmartHomeClient
     src/ui/StatusIndicator.cpp
     src/ui/DashboardPage.h
     src/ui/DashboardPage.cpp
+    src/ui/DeviceControlPage.h
+    src/ui/DeviceControlPage.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )

@@ -1,6 +1,7 @@
 #include "ui/MainWindow.h"
 #include "common/AppInfo.h"
 #include "ui/DashboardPage.h"
+#include "ui/DeviceControlPage.h"
 #include "ui/StatusIndicator.h"
 #include "ui/Theme.h"
 
@@ -140,14 +141,16 @@ void MainWindow::setupUi()
 
     m_stack = new QStackedWidget(rightContainer);
     m_dashboardPage = new DashboardPage(&m_controller, m_stack);
-    connect(m_dashboardPage, &DashboardPage::roomQuickOpenRequested, this, [this](const QString &) {
+    m_deviceControlPage = new DeviceControlPage(&m_controller, m_stack);
+    connect(m_dashboardPage, &DashboardPage::roomQuickOpenRequested, this, [this](const QString &room) {
+        m_deviceControlPage->selectRoomFilter(room);
         switchToPage(1);
     });
     connect(m_dashboardPage, &DashboardPage::alertsPageRequested, this, [this]() {
         switchToPage(4);
     });
     m_stack->addWidget(m_dashboardPage);
-    m_stack->addWidget(createPlaceholderPage(QStringLiteral("设备管理与控制"), QStringLiteral("Model/View 设备台账筛选与分类设备控制面板即将装配")));
+    m_stack->addWidget(m_deviceControlPage);
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("场景与自动联动"), QStringLiteral("场景一键执行与阈值/定时规则引擎界面即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("环境与能耗分析"), QStringLiteral("QPainter 自绘多曲线趋势图与能耗排行即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("安防与告警中心"), QStringLiteral("门磁/PIR 安防监控与分级告警闭环处理即将装配")));

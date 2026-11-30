@@ -11,6 +11,7 @@
 namespace SmartHome {
 class StatusIndicator;
 class DashboardPage;
+class DeviceControlPage;
 }
 
 class MainWindow : public QMainWindow {
@@ -46,4 +47,5 @@ private:
     QPushButton *m_alertBadgeBtn = nullptr;
 
     SmartHome::DashboardPage *m_dashboardPage = nullptr;
+    SmartHome::DeviceControlPage *m_deviceControlPage = nullptr;
 };
