@@ -37,6 +37,9 @@ private:
     void setupUi();
     void buildLightPanel();
     void buildCurtainPanel();
+    void buildAcPanel();
+    void buildFanPanel();
+    void buildSensorGaugePanel();
     void refreshRoomCombo();
     void updateDetailPanel(const DeviceInfo &device);
 
@@ -76,6 +79,27 @@ private:
     QSlider *m_curtainSlider = nullptr;
     QLabel *m_curtainSliderVal = nullptr;
     QLabel *m_curtainMotorLabel = nullptr;
+
+    // AC controls (Page 3)
+    QCheckBox *m_acPowerChk = nullptr;
+    QDoubleSpinBox *m_acTempSpin = nullptr;
+    QComboBox *m_acModeCombo = nullptr;
+    QComboBox *m_acFanCombo = nullptr;
+    QLabel *m_acStatsLabel = nullptr;
+
+    // Fan controls (Page 4)
+    QCheckBox *m_fanPowerChk = nullptr;
+    QSpinBox *m_fanSpeedSpin = nullptr;
+    QLabel *m_fanStatsLabel = nullptr;
+
+    // Live Sensor / Power Gauge panel (Page 5)
+    QLabel *m_sensorMetric1Title = nullptr;
+    QProgressBar *m_sensorMetric1Bar = nullptr;
+    QLabel *m_sensorMetric2Title = nullptr;
+    QProgressBar *m_sensorMetric2Bar = nullptr;
+    QLabel *m_sensorMetric3Title = nullptr;
+    QProgressBar *m_sensorMetric3Bar = nullptr;
+    QLabel *m_sensorComfortLabel = nullptr;
 };
 
 } // namespace SmartHome

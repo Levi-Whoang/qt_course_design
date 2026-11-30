@@ -140,8 +140,11 @@ void DeviceControlPage::setupUi()
     genLay->addStretch();
     m_controlStack->addWidget(genPage);
 
-    buildLightPanel();   // Page 1
-    buildCurtainPanel(); // Page 2
+    buildLightPanel();       // Page 1
+    buildCurtainPanel();     // Page 2
+    buildAcPanel();          // Page 3
+    buildFanPanel();         // Page 4
+    buildSensorGaugePanel(); // Page 5
 
     dLay->addWidget(m_controlStack, 1);
 
@@ -328,6 +331,132 @@ void DeviceControlPage::buildCurtainPanel()
     connect(closeBtn, &QPushButton::clicked, this, [sendPos]() { sendPos(0); });
 }
 
+void DeviceControlPage::buildAcPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("智能空调与温控调节"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_acPowerChk = new QCheckBox(QStringLiteral("开启空调运行"), box);
+    form->addRow(QStringLiteral("电源开关:"), m_acPowerChk);
+
+    m_acTempSpin = new QDoubleSpinBox(box);
+    m_acTempSpin->setRange(16.0, 31.0);
+    m_acTempSpin->setSingleStep(0.5);
+    m_acTempSpin->setValue(25.0);
+    m_acTempSpin->setSuffix(QStringLiteral(" ℃"));
+    form->addRow(QStringLiteral("设定温度:"), m_acTempSpin);
+
+    m_acModeCombo = new QComboBox(box);
+    m_acModeCombo->addItem(QStringLiteral("制冷 (cool)"), QStringLiteral("cool"));
+    m_acModeCombo->addItem(QStringLiteral("制热 (heat)"), QStringLiteral("heat"));
+    m_acModeCombo->addItem(QStringLiteral("除湿 (dry)"), QStringLiteral("dry"));
+    m_acModeCombo->addItem(QStringLiteral("睡眠 (sleep)"), QStringLiteral("sleep"));
+    form->addRow(QStringLiteral("运行模式:"), m_acModeCombo);
+
+    m_acFanCombo = new QComboBox(box);
+    m_acFanCombo->addItem(QStringLiteral("自动风速"), QStringLiteral("auto"));
+    m_acFanCombo->addItem(QStringLiteral("低风"), QStringLiteral("low"));
+    m_acFanCombo->addItem(QStringLiteral("中风"), QStringLiteral("mid"));
+    m_acFanCombo->addItem(QStringLiteral("高风"), QStringLiteral("high"));
+    form->addRow(QStringLiteral("风速档位:"), m_acFanCombo);
+
+    m_acStatsLabel = new QLabel(QStringLiteral("累计运行: 0.0 h | 实时功率: 0 W"), box);
+    m_acStatsLabel->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
+    form->addRow(QStringLiteral("能耗信息:"), m_acStatsLabel);
+
+    auto *applyBtn = new QPushButton(QStringLiteral("下发空调控制指令"), box);
+    form->addRow(applyBtn);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(applyBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_ac"), {
+            {QStringLiteral("power"), m_acPowerChk->isChecked()},
+            {QStringLiteral("target_temp"), m_acTempSpin->value()},
+            {QStringLiteral("mode"), m_acModeCombo->currentData().toString()},
+            {QStringLiteral("fan_speed"), m_acFanCombo->currentData().toString()}
+        });
+    });
+}
+
+void DeviceControlPage::buildFanPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("空气循环扇控制"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_fanPowerChk = new QCheckBox(QStringLiteral("开启风扇"), box);
+    form->addRow(QStringLiteral("电源:"), m_fanPowerChk);
+
+    m_fanSpeedSpin = new QSpinBox(box);
+    m_fanSpeedSpin->setRange(1, 3);
+    m_fanSpeedSpin->setSuffix(QStringLiteral(" 档"));
+    form->addRow(QStringLiteral("风速档位:"), m_fanSpeedSpin);
+
+    m_fanStatsLabel = new QLabel(QStringLiteral("实时功率: 0 W"), box);
+    m_fanStatsLabel->setStyleSheet(QStringLiteral("color: #15803d; font-weight: 600;"));
+    form->addRow(QStringLiteral("功率:"), m_fanStatsLabel);
+
+    auto *applyBtn = new QPushButton(QStringLiteral("下发风扇控制指令"), box);
+    form->addRow(applyBtn);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(applyBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_fan"), {
+            {QStringLiteral("power"), m_fanPowerChk->isChecked()},
+            {QStringLiteral("speed"), m_fanSpeedSpin->value()}
+        });
+    });
+}
+
+void DeviceControlPage::buildSensorGaugePanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("实时监测仪表看板"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(12);
+
+    m_sensorMetric1Title = new QLabel(QStringLiteral("指标 1:"), box);
+    m_sensorMetric1Bar = new QProgressBar(box);
+    form->addRow(m_sensorMetric1Title, m_sensorMetric1Bar);
+
+    m_sensorMetric2Title = new QLabel(QStringLiteral("指标 2:"), box);
+    m_sensorMetric2Bar = new QProgressBar(box);
+    form->addRow(m_sensorMetric2Title, m_sensorMetric2Bar);
+
+    m_sensorMetric3Title = new QLabel(QStringLiteral("指标 3:"), box);
+    m_sensorMetric3Bar = new QProgressBar(box);
+    form->addRow(m_sensorMetric3Title, m_sensorMetric3Bar);
+
+    m_sensorComfortLabel = new QLabel(QStringLiteral("环境/负载综合评价: --"), box);
+    m_sensorComfortLabel->setWordWrap(true);
+    m_sensorComfortLabel->setStyleSheet(QStringLiteral("background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px; color: #1e3a8a; font-weight: 600;"));
+    form->addRow(m_sensorComfortLabel);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+}
+
 void DeviceControlPage::syncAllDevices()
 {
     m_model.setDevices(m_controller->allDevices());
@@ -411,6 +540,72 @@ void DeviceControlPage::updateDetailPanel(const DeviceInfo &d)
         m_curtainMotorLabel->setStyleSheet(motor == QStringLiteral("moving")
             ? QStringLiteral("font-weight: 700; color: #b45309;")
             : QStringLiteral("font-weight: 600; color: #15803d;"));
+    } else if (d.type == DeviceType::AirConditioner) {
+        m_controlStack->setCurrentIndex(3);
+        m_acPowerChk->setChecked(d.state.value(QStringLiteral("power")).toBool(false));
+        m_acTempSpin->setValue(d.state.value(QStringLiteral("target_temp")).toDouble(25.0));
+        const int mIdx = m_acModeCombo->findData(d.state.value(QStringLiteral("mode")).toString(QStringLiteral("cool")));
+        if (mIdx >= 0) m_acModeCombo->setCurrentIndex(mIdx);
+        const int fIdx = m_acFanCombo->findData(d.state.value(QStringLiteral("fan_speed")).toString(QStringLiteral("auto")));
+        if (fIdx >= 0) m_acFanCombo->setCurrentIndex(fIdx);
+        m_acStatsLabel->setText(QStringLiteral("累计运行: %1 h | 实时功率: %2 W")
+                                    .arg(d.runtimeHours, 0, 'f', 2)
+                                    .arg(d.state.value(QStringLiteral("power_w")).toDouble(0.0), 0, 'f', 1));
+    } else if (d.type == DeviceType::Fan) {
+        m_controlStack->setCurrentIndex(4);
+        m_fanPowerChk->setChecked(d.state.value(QStringLiteral("power")).toBool(false));
+        m_fanSpeedSpin->setValue(qBound(1, d.state.value(QStringLiteral("speed")).toInt(1), 3));
+        m_fanStatsLabel->setText(QStringLiteral("实时功率: %1 W")
+                                     .arg(d.state.value(QStringLiteral("power_w")).toDouble(0.0), 0, 'f', 1));
+    } else if (d.type == DeviceType::EnvSensor) {
+        m_controlStack->setCurrentIndex(5);
+        const double t = d.state.value(QStringLiteral("temperature")).toDouble(0.0);
+        const double h = d.state.value(QStringLiteral("humidity")).toDouble(0.0);
+        const double lux = d.state.value(QStringLiteral("illuminance")).toDouble(0.0);
+        m_sensorMetric1Title->setText(QStringLiteral("实时温度:"));
+        m_sensorMetric1Bar->setRange(0, 50);
+        m_sensorMetric1Bar->setValue(qBound(0, qRound(t), 50));
+        m_sensorMetric1Bar->setFormat(QStringLiteral("%1 ℃").arg(t, 0, 'f', 1));
+
+        m_sensorMetric2Title->setText(QStringLiteral("相对湿度:"));
+        m_sensorMetric2Bar->setRange(0, 100);
+        m_sensorMetric2Bar->setValue(qBound(0, qRound(h), 100));
+        m_sensorMetric2Bar->setFormat(QStringLiteral("%1 %RH").arg(h, 0, 'f', 1));
+
+        m_sensorMetric3Title->setText(QStringLiteral("光照强度:"));
+        m_sensorMetric3Bar->setRange(0, 1000);
+        m_sensorMetric3Bar->setValue(qBound(0, qRound(lux), 1000));
+        m_sensorMetric3Bar->setFormat(QStringLiteral("%1 lx").arg(lux, 0, 'f', 0));
+
+        QString comfort = QStringLiteral("室内环境舒适");
+        if (t > 28.0) comfort = QStringLiteral("偏热 (>28℃)，建议开启空调或触发自动制冷");
+        else if (lux < 180.0) comfort = QStringLiteral("光照偏暗 (<180 lx)，建议补光照明");
+        else if (h > 70.0) comfort = QStringLiteral("湿度偏高 (>70%RH)，建议除湿通风");
+        m_sensorComfortLabel->setText(QStringLiteral("综合评价：%1").arg(comfort));
+    } else if (d.type == DeviceType::PowerMeter) {
+        m_controlStack->setCurrentIndex(5);
+        const double p = d.state.value(QStringLiteral("power_w")).toDouble(0.0);
+        const double v = d.state.value(QStringLiteral("voltage_v")).toDouble(220.0);
+        const double c = d.state.value(QStringLiteral("current_a")).toDouble(0.0);
+        const double limit = m_controller->overloadThresholdW();
+        m_sensorMetric1Title->setText(QStringLiteral("实时功率:"));
+        m_sensorMetric1Bar->setRange(0, qMax(100, qRound(limit * 1.2)));
+        m_sensorMetric1Bar->setValue(qBound(0, qRound(p), m_sensorMetric1Bar->maximum()));
+        m_sensorMetric1Bar->setFormat(QStringLiteral("%1 W").arg(p, 0, 'f', 1));
+
+        m_sensorMetric2Title->setText(QStringLiteral("线路电压:"));
+        m_sensorMetric2Bar->setRange(180, 260);
+        m_sensorMetric2Bar->setValue(qBound(180, qRound(v), 260));
+        m_sensorMetric2Bar->setFormat(QStringLiteral("%1 V").arg(v, 0, 'f', 1));
+
+        m_sensorMetric3Title->setText(QStringLiteral("负载电流:"));
+        m_sensorMetric3Bar->setRange(0, 200);
+        m_sensorMetric3Bar->setValue(qBound(0, qRound(c * 10.0), 200));
+        m_sensorMetric3Bar->setFormat(QStringLiteral("%1 A").arg(c, 0, 'f', 2));
+
+        m_sensorComfortLabel->setText(p > limit
+            ? QStringLiteral("警告：当前功率超过安全阈值 %1 W！累计用电 %2 kWh").arg(limit, 0, 'f', 0).arg(d.energyKwh, 0, 'f', 3)
+            : QStringLiteral("用电安全正常（阈值 %1 W），累计用电 %2 kWh").arg(limit, 0, 'f', 0).arg(d.energyKwh, 0, 'f', 3));
     } else {
         m_controlStack->setCurrentIndex(0);
         m_genericInfoLabel->setText(QStringLiteral("设备实时状态摘要：\n%1\n\n（更多专属控制面板将在后续模块中持续装配）")
