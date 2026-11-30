@@ -1,0 +1,26 @@
+# Qt & CMake build artifacts
+build/
+**/build/
+*.user
+*.user.*
+.qtcreator/
+**/.qtcreator/
+CMakeLists.txt.user*
+*.autosave
+*.o
+*.obj
+*.exe
+*.dll
+
+# Runtime databases & temporary exports
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
