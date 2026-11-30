@@ -107,3 +107,32 @@ set_target_properties(SmartHomeSimulator PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 qt_finalize_executable(SmartHomeSimulator)
+
+# Target 3: Automated Integration Tests (T01 - T08)
+enable_testing()
+add_executable(SmartHomeTests
+    tests/IntegrationTests.cpp
+    src/storage/DatabaseManager.h
+    src/storage/DatabaseManager.cpp
+    src/storage/AsyncStorageWorker.h
+    src/storage/AsyncStorageWorker.cpp
+    src/comm/ICommAdapter.h
+    src/comm/TcpCommServer.h
+    src/comm/TcpCommServer.cpp
+    src/core/SmartHomeController.h
+    src/core/SmartHomeController.cpp
+    src/simulator/VirtualDevice.h
+    src/simulator/VirtualDevice.cpp
+    src/simulator/SimulatorEngine.h
+    src/simulator/SimulatorEngine.cpp
+)
+target_include_directories(SmartHomeTests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(SmartHomeTests PRIVATE
+    SmartHomeCommon
+    Qt6::Test
+    Qt6::Network
+    Qt6::Sql
+)
+add_test(NAME SmartHomeIntegrationTests COMMAND SmartHomeTests)

@@ -189,16 +189,6 @@ void MainWindow::setupUi()
     switchToPage(0);
 }
 
-QWidget *MainWindow::createPlaceholderPage(const QString &title, const QString &desc)
-{
-    auto *w = new QWidget(m_stack);
-    auto *lay = new QVBoxLayout(w);
-    auto *lbl = new QLabel(QStringLiteral("<h2>%1</h2><p style='color:#64748b'>%2</p>").arg(title, desc), w);
-    lbl->setAlignment(Qt::AlignCenter);
-    lay->addWidget(lbl);
-    return w;
-}
-
 void MainWindow::switchToPage(int index)
 {
     onNavClicked(index);

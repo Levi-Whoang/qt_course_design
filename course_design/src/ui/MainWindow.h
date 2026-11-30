@@ -38,7 +38,6 @@ private slots:
 
 private:
     void setupUi();
-    QWidget *createPlaceholderPage(const QString &title, const QString &desc);
 
     SmartHome::SmartHomeController m_controller;
 
