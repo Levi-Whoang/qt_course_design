@@ -40,6 +40,9 @@ qt_add_executable(SmartHomeClient
     src/comm/TcpCommServer.cpp
     src/core/SmartHomeController.h
     src/core/SmartHomeController.cpp
+    src/ui/Theme.h
+    src/ui/StatusIndicator.h
+    src/ui/StatusIndicator.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )

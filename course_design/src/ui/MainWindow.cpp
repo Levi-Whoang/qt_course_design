@@ -1,20 +1,229 @@
 #include "ui/MainWindow.h"
 #include "common/AppInfo.h"
+#include "ui/StatusIndicator.h"
+#include "ui/Theme.h"
 
-#include <QLabel>
+#include <QApplication>
+#include <QDir>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QStyle>
 #include <QVBoxLayout>
-#include <QWidget>
+
+using namespace SmartHome;
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
-    setWindowTitle(QStringLiteral("智能家居与环境物联网综合管理平台 v%1").arg(SmartHome::kAppVersion));
-    resize(1280, 800);
+    setWindowTitle(QStringLiteral("智能家居与环境物联网综合管理平台 v%1").arg(kAppVersion));
+    resize(1360, 840);
+    setMinimumSize(1080, 680);
 
+    qApp->setStyleSheet(Theme::appStyleSheet());
+
+    setupUi();
+
+    connect(m_controller.commServer(), &TcpCommServer::listeningStateChanged, this, &MainWindow::onListeningChanged);
+    connect(m_controller.commServer(), &TcpCommServer::connectionCountChanged, this, &MainWindow::onConnectionCountChanged);
+    connect(&m_controller, &SmartHomeController::alertsChanged, this, &MainWindow::onAlertsChanged);
+    connect(&m_controller, &SmartHomeController::securityStateChanged, this, &MainWindow::onSecurityChanged);
+    connect(&m_controller, &SmartHomeController::commandFeedback, this, &MainWindow::onCommandFeedback);
+
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dataDir);
+    const QString dbPath = QDir(dataDir).filePath(QStringLiteral("smarthome.db"));
+
+    QString err;
+    if (!m_controller.initialize(dbPath, kDefaultTcpPort, &err)) {
+        statusBar()->showMessage(QStringLiteral("初始化警告: %1").arg(err), 10000);
+    } else {
+        statusBar()->showMessage(QStringLiteral("系统已就绪 | 数据库: %1 | 等待模拟器连接端口 %2")
+                                     .arg(dbPath).arg(m_controller.commServer()->listeningPort()));
+    }
+
+    onAlertsChanged();
+    onSecurityChanged(m_controller.isSecurityArmed());
+}
+
+MainWindow::~MainWindow()
+{
+    m_controller.shutdown();
+}
+
+void MainWindow::setupUi()
+{
     auto *central = new QWidget(this);
-    auto *layout = new QVBoxLayout(central);
-    auto *label = new QLabel(QStringLiteral("SmartHomeClient 工程骨架初始化完成"), central);
-    label->setAlignment(Qt::AlignCenter);
-    layout->addWidget(label);
+    central->setObjectName(QStringLiteral("MainCanvas"));
+    auto *rootLayout = new QHBoxLayout(central);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    // Left Navigation Sidebar
+    auto *sidebar = new QFrame(central);
+    sidebar->setObjectName(QStringLiteral("Sidebar"));
+    sidebar->setFixedWidth(216);
+    auto *sideLayout = new QVBoxLayout(sidebar);
+    sideLayout->setContentsMargins(14, 18, 14, 16);
+    sideLayout->setSpacing(6);
+
+    auto *brandTitle = new QLabel(QStringLiteral("SmartHome IoT"), sidebar);
+    brandTitle->setObjectName(QStringLiteral("BrandTitle"));
+    auto *brandSub = new QLabel(QStringLiteral("智能家居与环境物联网平台"), sidebar);
+    brandSub->setObjectName(QStringLiteral("BrandSub"));
+    sideLayout->addWidget(brandTitle);
+    sideLayout->addWidget(brandSub);
+    sideLayout->addSpacing(18);
+
+    m_pageTitles = {
+        QStringLiteral("总览看板"),
+        QStringLiteral("设备管理与控制"),
+        QStringLiteral("场景与自动联动"),
+        QStringLiteral("环境与能耗分析"),
+        QStringLiteral("安防与告警中心"),
+        QStringLiteral("通信日志与调试")
+    };
+
+    for (int i = 0; i < m_pageTitles.size(); ++i) {
+        auto *btn = new QPushButton(m_pageTitles.at(i), sidebar);
+        btn->setProperty("navBtn", true);
+        btn->setCursor(Qt::PointingHandCursor);
+        connect(btn, &QPushButton::clicked, this, [this, i]() { onNavClicked(i); });
+        sideLayout->addWidget(btn);
+        m_navButtons.append(btn);
+    }
+
+    sideLayout->addStretch();
+    auto *verLabel = new QLabel(QStringLiteral("Qt 6.12 | TCP/JSON | SQLite\nVersion %1").arg(kAppVersion), sidebar);
+    verLabel->setObjectName(QStringLiteral("BrandSub"));
+    sideLayout->addWidget(verLabel);
+
+    rootLayout->addWidget(sidebar);
+
+    // Right Main Area (TopBar + Stacked Pages)
+    auto *rightContainer = new QWidget(central);
+    auto *rightLayout = new QVBoxLayout(rightContainer);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(0);
+
+    auto *topBar = new QFrame(rightContainer);
+    topBar->setObjectName(QStringLiteral("TopBar"));
+    topBar->setFixedHeight(56);
+    auto *topLayout = new QHBoxLayout(topBar);
+    topLayout->setContentsMargins(20, 0, 20, 0);
+    topLayout->setSpacing(14);
+
+    m_pageTitleLabel = new QLabel(m_pageTitles.first(), topBar);
+    m_pageTitleLabel->setObjectName(QStringLiteral("PageTitle"));
+    topLayout->addWidget(m_pageTitleLabel);
+    topLayout->addStretch();
+
+    m_tcpDot = new StatusIndicator(topBar);
+    m_tcpStatusLabel = new QLabel(QStringLiteral("TCP 监听初始化..."), topBar);
+    m_tcpStatusLabel->setStyleSheet(QStringLiteral("color: #334155; font-weight: 500;"));
+
+    m_securityBadge = new QLabel(QStringLiteral("安防: 撤防中"), topBar);
+    m_securityBadge->setStyleSheet(QStringLiteral("padding: 4px 10px; border-radius: 12px; background: #e2e8f0; color: #334155; font-weight: 600;"));
+
+    m_alertBadgeBtn = new QPushButton(QStringLiteral("待处理告警: 0"), topBar);
+    m_alertBadgeBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_alertBadgeBtn, &QPushButton::clicked, this, [this]() { switchToPage(4); });
+
+    topLayout->addWidget(m_tcpDot);
+    topLayout->addWidget(m_tcpStatusLabel);
+    topLayout->addWidget(m_securityBadge);
+    topLayout->addWidget(m_alertBadgeBtn);
+    rightLayout->addWidget(topBar);
+
+    m_stack = new QStackedWidget(rightContainer);
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("总览看板"), QStringLiteral("核心指标、快捷场景与多房间概览卡片即将装配")));
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("设备管理与控制"), QStringLiteral("Model/View 设备台账筛选与分类设备控制面板即将装配")));
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("场景与自动联动"), QStringLiteral("场景一键执行与阈值/定时规则引擎界面即将装配")));
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("环境与能耗分析"), QStringLiteral("QPainter 自绘多曲线趋势图与能耗排行即将装配")));
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("安防与告警中心"), QStringLiteral("门磁/PIR 安防监控与分级告警闭环处理即将装配")));
+    m_stack->addWidget(createPlaceholderPage(QStringLiteral("通信日志与调试"), QStringLiteral("实时 NDJSON 通信协议审计与连接监控即将装配")));
+
+    rightLayout->addWidget(m_stack, 1);
+    rootLayout->addWidget(rightContainer, 1);
+
     setCentralWidget(central);
+    switchToPage(0);
+}
+
+QWidget *MainWindow::createPlaceholderPage(const QString &title, const QString &desc)
+{
+    auto *w = new QWidget(m_stack);
+    auto *lay = new QVBoxLayout(w);
+    auto *lbl = new QLabel(QStringLiteral("<h2>%1</h2><p style='color:#64748b'>%2</p>").arg(title, desc), w);
+    lbl->setAlignment(Qt::AlignCenter);
+    lay->addWidget(lbl);
+    return w;
+}
+
+void MainWindow::switchToPage(int index)
+{
+    onNavClicked(index);
+}
+
+void MainWindow::onNavClicked(int index)
+{
+    if (index < 0 || index >= m_stack->count()) return;
+    m_stack->setCurrentIndex(index);
+    m_pageTitleLabel->setText(m_pageTitles.at(index));
+    for (int i = 0; i < m_navButtons.size(); ++i) {
+        m_navButtons[i]->setProperty("active", i == index);
+        m_navButtons[i]->style()->unpolish(m_navButtons[i]);
+        m_navButtons[i]->style()->polish(m_navButtons[i]);
+    }
+}
+
+void MainWindow::onListeningChanged(bool running, quint16 port)
+{
+    if (running) {
+        m_tcpDot->setStatus(DeviceStatus::Online);
+        m_tcpStatusLabel->setText(QStringLiteral("TCP 监听 :%1 | 连接数: %2")
+                                      .arg(port)
+                                      .arg(m_controller.commServer()->stats().clientCount));
+    } else {
+        m_tcpDot->setStatus(DeviceStatus::Offline);
+        m_tcpStatusLabel->setText(QStringLiteral("TCP 服务已停止"));
+    }
+}
+
+void MainWindow::onConnectionCountChanged(int count)
+{
+    if (m_controller.commServer()->isRunning()) {
+        m_tcpStatusLabel->setText(QStringLiteral("TCP 监听 :%1 | 连接数: %2")
+                                      .arg(m_controller.commServer()->listeningPort())
+                                      .arg(count));
+    }
+}
+
+void MainWindow::onAlertsChanged()
+{
+    const int active = m_controller.activeAlertCount();
+    m_alertBadgeBtn->setText(QStringLiteral("待处理告警: %1").arg(active));
+    if (active > 0) {
+        m_alertBadgeBtn->setStyleSheet(QStringLiteral("background-color: #dc2626; color: #ffffff; border-radius: 12px; padding: 4px 12px; font-weight: 600;"));
+    } else {
+        m_alertBadgeBtn->setStyleSheet(QStringLiteral("background-color: #e2e8f0; color: #334155; border-radius: 12px; padding: 4px 12px; font-weight: 600;"));
+    }
+}
+
+void MainWindow::onSecurityChanged(bool armed)
+{
+    if (armed) {
+        m_securityBadge->setText(QStringLiteral("安防: 已布防"));
+        m_securityBadge->setStyleSheet(QStringLiteral("padding: 4px 10px; border-radius: 12px; background: #fee2e2; color: #b91c1c; font-weight: 600;"));
+    } else {
+        m_securityBadge->setText(QStringLiteral("安防: 撤防中"));
+        m_securityBadge->setStyleSheet(QStringLiteral("padding: 4px 10px; border-radius: 12px; background: #e2e8f0; color: #334155; font-weight: 600;"));
+    }
+}
+
+void MainWindow::onCommandFeedback(qint64, const QString &, const QString &, const QString &message)
+{
+    statusBar()->showMessage(message, 6000);
 }
