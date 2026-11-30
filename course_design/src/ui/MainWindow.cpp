@@ -2,6 +2,7 @@
 #include "common/AppInfo.h"
 #include "ui/DashboardPage.h"
 #include "ui/DeviceControlPage.h"
+#include "ui/SceneRulePage.h"
 #include "ui/StatusIndicator.h"
 #include "ui/Theme.h"
 
@@ -151,7 +152,8 @@ void MainWindow::setupUi()
     });
     m_stack->addWidget(m_dashboardPage);
     m_stack->addWidget(m_deviceControlPage);
-    m_stack->addWidget(createPlaceholderPage(QStringLiteral("场景与自动联动"), QStringLiteral("场景一键执行与阈值/定时规则引擎界面即将装配")));
+    m_sceneRulePage = new SceneRulePage(&m_controller, m_stack);
+    m_stack->addWidget(m_sceneRulePage);
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("环境与能耗分析"), QStringLiteral("QPainter 自绘多曲线趋势图与能耗排行即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("安防与告警中心"), QStringLiteral("门磁/PIR 安防监控与分级告警闭环处理即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("通信日志与调试"), QStringLiteral("实时 NDJSON 通信协议审计与连接监控即将装配")));
