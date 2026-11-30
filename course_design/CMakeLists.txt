@@ -49,12 +49,18 @@ qt_add_executable(SmartHomeClient
     src/ui/Theme.h
     src/ui/StatusIndicator.h
     src/ui/StatusIndicator.cpp
+    src/ui/TrendChartWidget.h
+    src/ui/TrendChartWidget.cpp
+    src/ui/BarChartWidget.h
+    src/ui/BarChartWidget.cpp
     src/ui/DashboardPage.h
     src/ui/DashboardPage.cpp
     src/ui/DeviceControlPage.h
     src/ui/DeviceControlPage.cpp
     src/ui/SceneRulePage.h
     src/ui/SceneRulePage.cpp
+    src/ui/AnalyticsPage.h
+    src/ui/AnalyticsPage.cpp
     src/ui/SecurityAlertPage.h
     src/ui/SecurityAlertPage.cpp
     src/ui/MainWindow.h

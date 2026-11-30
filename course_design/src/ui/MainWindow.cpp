@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 #include "common/AppInfo.h"
+#include "ui/AnalyticsPage.h"
 #include "ui/DashboardPage.h"
 #include "ui/DeviceControlPage.h"
 #include "ui/SceneRulePage.h"
@@ -155,7 +156,8 @@ void MainWindow::setupUi()
     m_stack->addWidget(m_deviceControlPage);
     m_sceneRulePage = new SceneRulePage(&m_controller, m_stack);
     m_stack->addWidget(m_sceneRulePage);
-    m_stack->addWidget(createPlaceholderPage(QStringLiteral("环境与能耗分析"), QStringLiteral("QPainter 自绘多曲线趋势图与能耗排行即将装配")));
+    m_analyticsPage = new AnalyticsPage(&m_controller, m_stack);
+    m_stack->addWidget(m_analyticsPage);
     m_securityAlertPage = new SecurityAlertPage(&m_controller, m_stack);
     m_stack->addWidget(m_securityAlertPage);
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("通信日志与调试"), QStringLiteral("实时 NDJSON 通信协议审计与连接监控即将装配")));

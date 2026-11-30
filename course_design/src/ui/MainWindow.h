@@ -13,6 +13,7 @@ class StatusIndicator;
 class DashboardPage;
 class DeviceControlPage;
 class SceneRulePage;
+class AnalyticsPage;
 class SecurityAlertPage;
 }
 
@@ -51,5 +52,6 @@ private:
     SmartHome::DashboardPage *m_dashboardPage = nullptr;
     SmartHome::DeviceControlPage *m_deviceControlPage = nullptr;
     SmartHome::SceneRulePage *m_sceneRulePage = nullptr;
+    SmartHome::AnalyticsPage *m_analyticsPage = nullptr;
     SmartHome::SecurityAlertPage *m_securityAlertPage = nullptr;
 };
