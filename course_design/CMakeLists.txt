@@ -33,6 +33,8 @@ target_link_libraries(SmartHomeCommon PUBLIC
 qt_add_executable(SmartHomeClient
     MANUAL_FINALIZATION
     src/main.cpp
+    src/storage/DatabaseManager.h
+    src/storage/DatabaseManager.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )
