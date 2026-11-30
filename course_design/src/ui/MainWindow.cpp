@@ -1,6 +1,8 @@
 #include "ui/MainWindow.h"
 #include "common/AppInfo.h"
+#include "storage/AsyncStorageWorker.h"
 #include "ui/AnalyticsPage.h"
+#include "ui/CommLogPage.h"
 #include "ui/DashboardPage.h"
 #include "ui/DeviceControlPage.h"
 #include "ui/SceneRulePage.h"
@@ -45,6 +47,15 @@ MainWindow::MainWindow(QWidget *parent)
     if (!m_controller.initialize(dbPath, kDefaultTcpPort, &err)) {
         statusBar()->showMessage(QStringLiteral("初始化警告: %1").arg(err), 10000);
     } else {
+        // Launch dedicated QThread worker for non-blocking SQLite batch writes
+        m_storageWorker = new AsyncStorageWorker();
+        m_storageWorker->moveToThread(&m_storageThread);
+        connect(&m_storageThread, &QThread::finished, m_storageWorker, &QObject::deleteLater);
+        connect(m_storageWorker, &AsyncStorageWorker::batchFlushed, m_commLogPage, &CommLogPage::onAsyncBatchFlushed);
+        m_storageThread.start();
+        QMetaObject::invokeMethod(m_storageWorker, "initialize", Qt::QueuedConnection, Q_ARG(QString, dbPath));
+        m_controller.attachAsyncStorage(m_storageWorker);
+
         statusBar()->showMessage(QStringLiteral("系统已就绪 | 数据库: %1 | 等待模拟器连接端口 %2")
                                      .arg(dbPath).arg(m_controller.commServer()->listeningPort()));
     }
@@ -55,6 +66,14 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    m_controller.attachAsyncStorage(nullptr);
+    if (m_storageThread.isRunning()) {
+        if (m_storageWorker) {
+            QMetaObject::invokeMethod(m_storageWorker, "shutdown", Qt::BlockingQueuedConnection);
+        }
+        m_storageThread.quit();
+        m_storageThread.wait(3000);
+    }
     m_controller.shutdown();
 }
 
@@ -160,7 +179,8 @@ void MainWindow::setupUi()
     m_stack->addWidget(m_analyticsPage);
     m_securityAlertPage = new SecurityAlertPage(&m_controller, m_stack);
     m_stack->addWidget(m_securityAlertPage);
-    m_stack->addWidget(createPlaceholderPage(QStringLiteral("通信日志与调试"), QStringLiteral("实时 NDJSON 通信协议审计与连接监控即将装配")));
+    m_commLogPage = new CommLogPage(&m_controller, m_stack);
+    m_stack->addWidget(m_commLogPage);
 
     rightLayout->addWidget(m_stack, 1);
     rootLayout->addWidget(rightContainer, 1);

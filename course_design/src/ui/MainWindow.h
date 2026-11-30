@@ -7,6 +7,7 @@
 #include <QMainWindow>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QThread>
 
 namespace SmartHome {
 class StatusIndicator;
@@ -15,6 +16,8 @@ class DeviceControlPage;
 class SceneRulePage;
 class AnalyticsPage;
 class SecurityAlertPage;
+class CommLogPage;
+class AsyncStorageWorker;
 }
 
 class MainWindow : public QMainWindow {
@@ -54,4 +57,8 @@ private:
     SmartHome::SceneRulePage *m_sceneRulePage = nullptr;
     SmartHome::AnalyticsPage *m_analyticsPage = nullptr;
     SmartHome::SecurityAlertPage *m_securityAlertPage = nullptr;
+    SmartHome::CommLogPage *m_commLogPage = nullptr;
+
+    QThread m_storageThread;
+    SmartHome::AsyncStorageWorker *m_storageWorker = nullptr;
 };
