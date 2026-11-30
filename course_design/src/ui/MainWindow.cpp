@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 #include "common/AppInfo.h"
+#include "ui/DashboardPage.h"
 #include "ui/StatusIndicator.h"
 #include "ui/Theme.h"
 
@@ -138,7 +139,14 @@ void MainWindow::setupUi()
     rightLayout->addWidget(topBar);
 
     m_stack = new QStackedWidget(rightContainer);
-    m_stack->addWidget(createPlaceholderPage(QStringLiteral("总览看板"), QStringLiteral("核心指标、快捷场景与多房间概览卡片即将装配")));
+    m_dashboardPage = new DashboardPage(&m_controller, m_stack);
+    connect(m_dashboardPage, &DashboardPage::roomQuickOpenRequested, this, [this](const QString &) {
+        switchToPage(1);
+    });
+    connect(m_dashboardPage, &DashboardPage::alertsPageRequested, this, [this]() {
+        switchToPage(4);
+    });
+    m_stack->addWidget(m_dashboardPage);
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("设备管理与控制"), QStringLiteral("Model/View 设备台账筛选与分类设备控制面板即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("场景与自动联动"), QStringLiteral("场景一键执行与阈值/定时规则引擎界面即将装配")));
     m_stack->addWidget(createPlaceholderPage(QStringLiteral("环境与能耗分析"), QStringLiteral("QPainter 自绘多曲线趋势图与能耗排行即将装配")));

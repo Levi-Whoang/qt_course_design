@@ -10,6 +10,7 @@
 
 namespace SmartHome {
 class StatusIndicator;
+class DashboardPage;
 }
 
 class MainWindow : public QMainWindow {
@@ -43,4 +44,6 @@ private:
     QLabel *m_tcpStatusLabel = nullptr;
     QLabel *m_securityBadge = nullptr;
     QPushButton *m_alertBadgeBtn = nullptr;
+
+    SmartHome::DashboardPage *m_dashboardPage = nullptr;
 };
