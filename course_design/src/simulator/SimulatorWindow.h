@@ -26,6 +26,7 @@ private slots:
     void refreshDeviceTable();
     void appendLog(const SmartHome::CommLogEntry &entry);
     void onApplySensorOverride();
+    void onFaultConfigChanged();
 
 private:
     void setupUi();
@@ -48,6 +49,14 @@ private:
     QDoubleSpinBox *m_humSpin = nullptr;
     QDoubleSpinBox *m_luxSpin = nullptr;
     QDoubleSpinBox *m_powerSpin = nullptr;
+
+    // Fault injection & recording controls
+    QCheckBox *m_dropAckChk = nullptr;
+    QCheckBox *m_forceBusyChk = nullptr;
+    QCheckBox *m_pauseHbChk = nullptr;
+    QSpinBox *m_delaySpin = nullptr;
+    QPushButton *m_recordBtn = nullptr;
+    QPushButton *m_playbackBtn = nullptr;
 
     QPlainTextEdit *m_logView = nullptr;
 };

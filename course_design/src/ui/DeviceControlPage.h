@@ -40,6 +40,9 @@ private:
     void buildAcPanel();
     void buildFanPanel();
     void buildSensorGaugePanel();
+    void buildPlantPanel();
+    void buildWaterTankPanel();
+    void buildPetFeederPanel();
     void refreshRoomCombo();
     void updateDetailPanel(const DeviceInfo &device);
 
@@ -100,6 +103,20 @@ private:
     QLabel *m_sensorMetric3Title = nullptr;
     QProgressBar *m_sensorMetric3Bar = nullptr;
     QLabel *m_sensorComfortLabel = nullptr;
+
+    // Plant irrigation controls (Page 6 - Topic 07)
+    QProgressBar *m_plantSoilBar = nullptr;
+    QLabel *m_plantStatusLabel = nullptr;
+    QSpinBox *m_plantDurSpin = nullptr;
+
+    // Water tank controls (Page 7 - Topic 09)
+    QProgressBar *m_waterLevelBar = nullptr;
+    QLabel *m_waterPumpLabel = nullptr;
+
+    // Pet feeder controls (Page 8 - Topic 06)
+    QProgressBar *m_petFoodBar = nullptr;
+    QLabel *m_petInfoLabel = nullptr;
+    QSpinBox *m_petGramsSpin = nullptr;
 };
 
 } // namespace SmartHome

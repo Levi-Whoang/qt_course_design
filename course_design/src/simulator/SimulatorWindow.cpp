@@ -121,6 +121,39 @@ void SimulatorWindow::setupUi()
     ovLayout->addWidget(pirTriggerBtn);
     root->addWidget(overrideBox);
 
+    // 2.5 Fault Injection & Recording/Playback Bar (Topic 12)
+    auto *faultBox = new QGroupBox(QStringLiteral("异常故障注入与协议录制回放（用于测试监控端容错与恢复能力）"), central);
+    auto *fLayout = new QHBoxLayout(faultBox);
+
+    m_dropAckChk = new QCheckBox(QStringLiteral("丢弃ACK(测超时)"), faultBox);
+    m_forceBusyChk = new QCheckBox(QStringLiteral("强制设备忙碌"), faultBox);
+    m_pauseHbChk = new QCheckBox(QStringLiteral("暂停心跳(测离线)"), faultBox);
+
+    m_delaySpin = new QSpinBox(faultBox);
+    m_delaySpin->setRange(0, 6000);
+    m_delaySpin->setSingleStep(500);
+    m_delaySpin->setSuffix(QStringLiteral(" ms"));
+
+    auto *badJsonBtn = new QPushButton(QStringLiteral("发非法JSON"), faultBox);
+    auto *oobBtn = new QPushButton(QStringLiteral("发越界温度"), faultBox);
+    auto *dupBtn = new QPushButton(QStringLiteral("重发重复seq"), faultBox);
+    m_recordBtn = new QPushButton(QStringLiteral("开始录制"), faultBox);
+    m_playbackBtn = new QPushButton(QStringLiteral("回放报文(0)"), faultBox);
+
+    fLayout->addWidget(m_dropAckChk);
+    fLayout->addWidget(m_forceBusyChk);
+    fLayout->addWidget(m_pauseHbChk);
+    fLayout->addWidget(new QLabel(QStringLiteral("响应延迟:"), faultBox));
+    fLayout->addWidget(m_delaySpin);
+    fLayout->addWidget(badJsonBtn);
+    fLayout->addWidget(oobBtn);
+    fLayout->addWidget(dupBtn);
+    fLayout->addSpacing(8);
+    fLayout->addWidget(m_recordBtn);
+    fLayout->addWidget(m_playbackBtn);
+    fLayout->addStretch();
+    root->addWidget(faultBox);
+
     // 3. Main Splitter: Virtual Devices Table + Live Protocol Logs
     auto *splitter = new QSplitter(Qt::Vertical, central);
 
@@ -171,6 +204,28 @@ void SimulatorWindow::setupUi()
     connect(pirTriggerBtn, &QPushButton::clicked, this, [this]() {
         m_engine.triggerSecurityEvent(QStringLiteral("pir_bedroom_01"), true);
     });
+
+    connect(m_dropAckChk, &QCheckBox::toggled, this, &SimulatorWindow::onFaultConfigChanged);
+    connect(m_forceBusyChk, &QCheckBox::toggled, this, &SimulatorWindow::onFaultConfigChanged);
+    connect(m_pauseHbChk, &QCheckBox::toggled, this, &SimulatorWindow::onFaultConfigChanged);
+    connect(m_delaySpin, qOverload<int>(&QSpinBox::valueChanged), this, &SimulatorWindow::onFaultConfigChanged);
+
+    connect(badJsonBtn, &QPushButton::clicked, this, [this]() {
+        m_engine.sendRawInvalidJson(QStringLiteral("{broken_json_frame: missing_quotes, seq: ???"));
+    });
+    connect(oobBtn, &QPushButton::clicked, this, [this]() {
+        m_engine.sendRawInvalidJson(
+            QStringLiteral("{\"device_id\":\"env_living_01\",\"msg_type\":\"telemetry\",\"timestamp\":1796040000,\"seq\":99999,\"payload\":{\"temperature\":999.9}}"));
+    });
+    connect(dupBtn, &QPushButton::clicked, &m_engine, &SimulatorEngine::resendLastTelemetryDuplicate);
+
+    connect(m_recordBtn, &QPushButton::clicked, this, [this]() {
+        const bool next = !m_engine.isRecording();
+        m_engine.setRecording(next);
+        m_recordBtn->setText(next ? QStringLiteral("停止录制") : QStringLiteral("开始录制"));
+        m_playbackBtn->setText(QStringLiteral("回放报文(%1)").arg(m_engine.recordedCount()));
+    });
+    connect(m_playbackBtn, &QPushButton::clicked, &m_engine, &SimulatorEngine::playbackRecorded);
 }
 
 void SimulatorWindow::onConnectClicked()
@@ -243,6 +298,19 @@ void SimulatorWindow::appendLog(const CommLogEntry &entry)
                              .arg(entry.seq)
                              .arg(entry.note, entry.rawJson.left(180));
     m_logView->appendPlainText(line);
+    if (m_engine.isRecording() && m_playbackBtn) {
+        m_playbackBtn->setText(QStringLiteral("回放报文(%1)").arg(m_engine.recordedCount()));
+    }
+}
+
+void SimulatorWindow::onFaultConfigChanged()
+{
+    FaultInjectionConfig cfg;
+    cfg.dropAck = m_dropAckChk->isChecked();
+    cfg.forceBusy = m_forceBusyChk->isChecked();
+    cfg.pauseHeartbeat = m_pauseHbChk->isChecked();
+    cfg.extraDelayMs = m_delaySpin->value();
+    m_engine.setFaultConfig(cfg);
 }
 
 void SimulatorWindow::onApplySensorOverride()

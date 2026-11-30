@@ -145,6 +145,9 @@ void DeviceControlPage::setupUi()
     buildAcPanel();          // Page 3
     buildFanPanel();         // Page 4
     buildSensorGaugePanel(); // Page 5
+    buildPlantPanel();       // Page 6
+    buildWaterTankPanel();   // Page 7
+    buildPetFeederPanel();   // Page 8
 
     dLay->addWidget(m_controlStack, 1);
 
@@ -457,6 +460,139 @@ void DeviceControlPage::buildSensorGaugePanel()
     m_controlStack->addWidget(page);
 }
 
+void DeviceControlPage::buildPlantPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("智能植物养护与自动灌溉控制"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_plantSoilBar = new QProgressBar(box);
+    m_plantSoilBar->setRange(0, 100);
+    m_plantSoilBar->setFormat(QStringLiteral("土壤湿度 %p%"));
+    form->addRow(QStringLiteral("土壤湿度:"), m_plantSoilBar);
+
+    m_plantStatusLabel = new QLabel(QStringLiteral("水泵状态: 停止 | 植物模板: 绿萝/观叶"), box);
+    m_plantStatusLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #15803d;"));
+    form->addRow(QStringLiteral("运行状态:"), m_plantStatusLabel);
+
+    m_plantDurSpin = new QSpinBox(box);
+    m_plantDurSpin->setRange(2, 30);
+    m_plantDurSpin->setValue(5);
+    m_plantDurSpin->setSuffix(QStringLiteral(" 秒"));
+    form->addRow(QStringLiteral("单次灌溉时长:"), m_plantDurSpin);
+
+    auto *btnRow = new QHBoxLayout();
+    auto *startBtn = new QPushButton(QStringLiteral("启动灌溉水泵"), box);
+    auto *stopBtn = new QPushButton(QStringLiteral("立即停止"), box);
+    stopBtn->setProperty("danger", true);
+    btnRow->addWidget(startBtn);
+    btnRow->addWidget(stopBtn);
+    form->addRow(btnRow);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(startBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("irrigate"), {
+            {QStringLiteral("pump_on"), true}, {QStringLiteral("duration_sec"), m_plantDurSpin->value()}
+        });
+    });
+    connect(stopBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("irrigate"), {
+            {QStringLiteral("pump_on"), false}
+        });
+    });
+}
+
+void DeviceControlPage::buildWaterTankPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("智能水箱水位与水泵保护控制"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_waterLevelBar = new QProgressBar(box);
+    m_waterLevelBar->setRange(0, 100);
+    m_waterLevelBar->setFormat(QStringLiteral("当前水位 %p%"));
+    form->addRow(QStringLiteral("实时水位:"), m_waterLevelBar);
+
+    m_waterPumpLabel = new QLabel(QStringLiteral("补水泵状态: 停止 | 防溢/防干转保护已启用"), box);
+    m_waterPumpLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #1d4ed8;"));
+    form->addRow(QStringLiteral("泵控状态:"), m_waterPumpLabel);
+
+    auto *btnRow = new QHBoxLayout();
+    auto *onBtn = new QPushButton(QStringLiteral("启动补水泵"), box);
+    auto *offBtn = new QPushButton(QStringLiteral("停止补水泵"), box);
+    offBtn->setProperty("secondary", true);
+    btnRow->addWidget(onBtn);
+    btnRow->addWidget(offBtn);
+    form->addRow(btnRow);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(onBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_pump"), {{QStringLiteral("pump_on"), true}});
+    });
+    connect(offBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_pump"), {{QStringLiteral("pump_on"), false}});
+    });
+}
+
+void DeviceControlPage::buildPetFeederPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("智能宠物喂养控制面板"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_petFoodBar = new QProgressBar(box);
+    m_petFoodBar->setRange(0, 100);
+    m_petFoodBar->setFormat(QStringLiteral("粮桶余量 %p%"));
+    form->addRow(QStringLiteral("当前余粮:"), m_petFoodBar);
+
+    m_petInfoLabel = new QLabel(QStringLiteral("宠物档案: 咪咪 | 今日已投喂 0 次"), box);
+    m_petInfoLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #7c3aed;"));
+    form->addRow(QStringLiteral("喂养统计:"), m_petInfoLabel);
+
+    m_petGramsSpin = new QSpinBox(box);
+    m_petGramsSpin->setRange(10, 150);
+    m_petGramsSpin->setSingleStep(10);
+    m_petGramsSpin->setValue(30);
+    m_petGramsSpin->setSuffix(QStringLiteral(" g"));
+    form->addRow(QStringLiteral("投喂分量:"), m_petGramsSpin);
+
+    auto *feedBtn = new QPushButton(QStringLiteral("立即远程投喂"), box);
+    form->addRow(feedBtn);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(feedBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("feed"), {
+            {QStringLiteral("grams"), m_petGramsSpin->value()}
+        });
+    });
+}
+
 void DeviceControlPage::syncAllDevices()
 {
     m_model.setDevices(m_controller->allDevices());
@@ -606,6 +742,31 @@ void DeviceControlPage::updateDetailPanel(const DeviceInfo &d)
         m_sensorComfortLabel->setText(p > limit
             ? QStringLiteral("警告：当前功率超过安全阈值 %1 W！累计用电 %2 kWh").arg(limit, 0, 'f', 0).arg(d.energyKwh, 0, 'f', 3)
             : QStringLiteral("用电安全正常（阈值 %1 W），累计用电 %2 kWh").arg(limit, 0, 'f', 0).arg(d.energyKwh, 0, 'f', 3));
+    } else if (d.type == DeviceType::PlantMonitor) {
+        m_controlStack->setCurrentIndex(6);
+        const double soil = d.state.value(QStringLiteral("soil_moisture")).toDouble(0.0);
+        const bool pump = d.state.value(QStringLiteral("pump_on")).toBool(false);
+        const QString prof = d.state.value(QStringLiteral("plant_profile")).toString(QStringLiteral("通用绿植"));
+        m_plantSoilBar->setValue(qBound(0, qRound(soil), 100));
+        m_plantSoilBar->setFormat(QStringLiteral("土壤湿度 %1%").arg(soil, 0, 'f', 1));
+        m_plantStatusLabel->setText(QStringLiteral("水泵: %1 | 养护模板: %2")
+                                        .arg(pump ? QStringLiteral("正在灌溉") : QStringLiteral("待机"), prof));
+    } else if (d.type == DeviceType::WaterTank) {
+        m_controlStack->setCurrentIndex(7);
+        const double lvl = d.state.value(QStringLiteral("water_level")).toDouble(0.0);
+        const bool pump = d.state.value(QStringLiteral("pump_on")).toBool(false);
+        m_waterLevelBar->setValue(qBound(0, qRound(lvl), 100));
+        m_waterLevelBar->setFormat(QStringLiteral("水位 %1%").arg(lvl, 0, 'f', 1));
+        m_waterPumpLabel->setText(QStringLiteral("补水泵: %1 | 低位告警<20% / 满水自动停泵>95%")
+                                      .arg(pump ? QStringLiteral("运行中") : QStringLiteral("已停止")));
+    } else if (d.type == DeviceType::PetFeeder) {
+        m_controlStack->setCurrentIndex(8);
+        const double food = d.state.value(QStringLiteral("pet_food_level")).toDouble(0.0);
+        const int cnt = d.state.value(QStringLiteral("feed_count_today")).toInt(0);
+        const QString pet = d.state.value(QStringLiteral("pet_name")).toString(QStringLiteral("宠物"));
+        m_petFoodBar->setValue(qBound(0, qRound(food), 100));
+        m_petFoodBar->setFormat(QStringLiteral("余粮 %1%").arg(food, 0, 'f', 1));
+        m_petInfoLabel->setText(QStringLiteral("宠物档案: %1 | 今日累计投喂 %2 次").arg(pet).arg(cnt));
     } else {
         m_controlStack->setCurrentIndex(0);
         m_genericInfoLabel->setText(QStringLiteral("设备实时状态摘要：\n%1\n\n（更多专属控制面板将在后续模块中持续装配）")
