@@ -226,14 +226,51 @@ void DashboardPage::rebuildRoomCards()
         const auto &roomDevs = it.value();
 
         int onlineCnt = 0;
+        int applianceTotalCnt = 0;
+        int applianceActiveCnt = 0;
         bool hasAlert = false;
         QString envLine;
         QString powerLine;
         QStringList quickStates;
 
+        auto isApplianceType = [](DeviceType t) {
+            return t == DeviceType::Light
+                || t == DeviceType::Curtain
+                || t == DeviceType::AirConditioner
+                || t == DeviceType::Fan
+                || t == DeviceType::PlantMonitor
+                || t == DeviceType::WaterTank
+                || t == DeviceType::PetFeeder;
+        };
+
+        auto isApplianceActive = [](const DeviceInfo &d) {
+            if (d.status == DeviceStatus::Offline) return false;
+            switch (d.type) {
+            case DeviceType::Light:
+            case DeviceType::AirConditioner:
+            case DeviceType::Fan:
+                return d.state.value(QStringLiteral("power")).toBool(false);
+            case DeviceType::Curtain:
+                return d.state.value(QStringLiteral("position")).toInt(0) > 0
+                    || d.state.value(QStringLiteral("motor_state")).toString() == QStringLiteral("moving");
+            case DeviceType::PlantMonitor:
+            case DeviceType::WaterTank:
+                return d.state.value(QStringLiteral("pump_on")).toBool(false);
+            case DeviceType::PetFeeder:
+                return d.state.value(QStringLiteral("power")).toBool(false)
+                    || d.state.value(QStringLiteral("feed_count_today")).toInt(0) > 0;
+            default:
+                return false;
+            }
+        };
+
         for (const auto &d : roomDevs) {
             if (d.status != DeviceStatus::Offline) ++onlineCnt;
             if (d.status == DeviceStatus::Alert) hasAlert = true;
+            if (isApplianceType(d.type)) {
+                ++applianceTotalCnt;
+                if (isApplianceActive(d)) ++applianceActiveCnt;
+            }
             if (d.type == DeviceType::EnvSensor) {
                 envLine = QStringLiteral("环境: %1").arg(d.summaryText());
             } else if (d.type == DeviceType::PowerMeter) {
@@ -254,11 +291,25 @@ void DashboardPage::rebuildRoomCards()
         dot->setStatus(hasAlert ? DeviceStatus::Alert : (onlineCnt > 0 ? DeviceStatus::Online : DeviceStatus::Offline));
         auto *rTitle = new QLabel(roomName, card);
         rTitle->setStyleSheet(QStringLiteral("font-size: 15px; font-weight: 700; color: #0f172a;"));
+
+        QLabel *activeLbl = nullptr;
+        if (applianceTotalCnt > 0) {
+            activeLbl = new QLabel(QStringLiteral("%1/%2 启用中").arg(applianceActiveCnt).arg(applianceTotalCnt), card);
+            activeLbl->setStyleSheet(applianceActiveCnt > 0
+                ? QStringLiteral("padding: 2px 8px; border-radius: 10px; background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 600;")
+                : QStringLiteral("padding: 2px 8px; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 600;"));
+        } else {
+            activeLbl = new QLabel(QStringLiteral("无电器"), card);
+            activeLbl->setStyleSheet(QStringLiteral("padding: 2px 8px; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 12px;"));
+        }
+
         auto *cntLbl = new QLabel(QStringLiteral("%1/%2 在线").arg(onlineCnt).arg(roomDevs.size()), card);
         cntLbl->setStyleSheet(QStringLiteral("color: #64748b; font-size: 12px;"));
         hdr->addWidget(dot);
         hdr->addWidget(rTitle);
         hdr->addStretch();
+        hdr->addWidget(activeLbl);
+        hdr->addSpacing(6);
         hdr->addWidget(cntLbl);
         lay->addLayout(hdr);
 
