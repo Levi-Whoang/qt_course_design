@@ -71,6 +71,7 @@ public:
     QList<AlertRecord> allAlerts() const { return m_alerts; }
     int activeAlertCount() const;
     bool updateAlert(qint64 alertId, AlertStatus status, const QString &remark);
+    int resolveAllAlerts(const QString &remark = QStringLiteral("一键批量处理并关闭"));
 
     // Energy / Overload threshold
     double overloadThresholdW() const { return m_overloadThresholdW; }

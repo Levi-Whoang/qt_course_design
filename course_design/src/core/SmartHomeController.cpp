@@ -232,6 +232,35 @@ bool SmartHomeController::updateAlert(qint64 alertId, AlertStatus status, const 
     return true;
 }
 
+int SmartHomeController::resolveAllAlerts(const QString &remark)
+{
+    const int affected = m_db.closeAllOpenAlerts(remark);
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    int memUpdated = 0;
+    for (auto &a : m_alerts) {
+        if (a.status != AlertStatus::Closed) {
+            a.status = AlertStatus::Closed;
+            if (a.remark.isEmpty()) a.remark = remark;
+            a.updatedAtMs = nowMs;
+            ++memUpdated;
+        }
+    }
+
+    bool devChanged = false;
+    for (auto it = m_devices.begin(); it != m_devices.end(); ++it) {
+        if (it.value().status == DeviceStatus::Alert) {
+            it.value().status = DeviceStatus::Online;
+            devChanged = true;
+            emit deviceUpdated(it.value());
+        }
+    }
+    if (devChanged) {
+        emit devicesChanged();
+    }
+    emit alertsChanged();
+    return qMax(affected, memUpdated);
+}
+
 double SmartHomeController::totalCurrentPowerW() const
 {
     double sum = 0.0;
@@ -380,13 +409,19 @@ void SmartHomeController::onCommandResult(qint64 seq,
 
 void SmartHomeController::onScheduleTick()
 {
-    const QString hhmm = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm"));
+    const QDateTime now = QDateTime::currentDateTime();
+    const QString hhmm = now.toString(QStringLiteral("HH:mm"));
     if (hhmm == m_lastCheckedMinute) return;
     m_lastCheckedMinute = hhmm;
 
+    const qint64 nowMs = now.toMSecsSinceEpoch();
     for (auto &rule : m_rules) {
         if (!rule.enabled || rule.triggerType != QStringLiteral("schedule")) continue;
+        if (rule.lastTriggeredMs > 0 && (nowMs - rule.lastTriggeredMs) < qMax(60, rule.cooldownSec) * 1000LL) {
+            continue;
+        }
         if (rule.scheduleTime == hhmm) {
+            rule.lastTriggeredMs = nowMs;
             sendDeviceCommand(rule.targetDeviceId, rule.targetCommand, rule.targetParams, 1);
             emit ruleTriggered(rule.name, QStringLiteral("定时任务 %1 触发 → %2").arg(hhmm, rule.targetDeviceId));
         }

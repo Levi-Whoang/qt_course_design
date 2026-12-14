@@ -1,6 +1,7 @@
 #include "simulator/SimulatorEngine.h"
 
 #include <QDateTime>
+#include <QRandomGenerator>
 
 namespace SmartHome {
 
@@ -100,6 +101,9 @@ void SimulatorEngine::setDeviceStateValue(const QString &deviceId, const QString
 {
     if (auto *d = findDevice(deviceId)) {
         d->state.insert(key, val);
+        if (d->type == DeviceType::PowerMeter && key == QStringLiteral("power_w")) {
+            m_manualPowerHoldUntilMs.insert(deviceId, QDateTime::currentMSecsSinceEpoch() + 15000);
+        }
         if (pushNow && d->enabled && isConnected()) {
             sendMessage(ProtocolMessage::makeTelemetry(d->deviceId, ++m_nextSeq, d->buildTelemetryPayload()),
                         QStringLiteral("手动调参上报"));
@@ -256,9 +260,14 @@ void SimulatorEngine::onTelemetryTick()
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
 
     for (auto &d : m_devices) {
-        if (!d.enabled) continue;
+        if (!d.enabled || d.type == DeviceType::PowerMeter) continue;
         d.checkTimedCompletion(nowMs);
         d.stepTelemetry(deltaSec);
+    }
+    recalculateRoomPowerMeters(deltaSec, QString(), false);
+
+    for (const auto &d : std::as_const(m_devices)) {
+        if (!d.enabled) continue;
         sendMessage(ProtocolMessage::makeTelemetry(d.deviceId, ++m_nextSeq, d.buildTelemetryPayload()),
                     QStringLiteral("周期遥测上报"));
     }
@@ -287,12 +296,49 @@ void SimulatorEngine::onReconnectTick()
 
 void SimulatorEngine::registerAllEnabledDevices()
 {
+    recalculateRoomPowerMeters(0.0, QString(), false);
     for (const auto &d : std::as_const(m_devices)) {
         if (!d.enabled) continue;
         sendMessage(ProtocolMessage::makeRegister(
             d.deviceId, ++m_nextSeq, d.name, d.room,
             deviceTypeToKey(d.type), d.capabilities, d.state),
             QStringLiteral("设备上电注册"));
+    }
+}
+
+void SimulatorEngine::recalculateRoomPowerMeters(double deltaSec, const QString &onlyRoom, bool pushImmediately)
+{
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+
+    QHash<QString, double> roomPower;
+    for (const auto &d : std::as_const(m_devices)) {
+        if (!d.enabled || d.type == DeviceType::PowerMeter) continue;
+        roomPower[d.room] += d.computeCurrentPowerW();
+    }
+
+    for (auto &pm : m_devices) {
+        if (!pm.enabled || pm.type != DeviceType::PowerMeter) continue;
+        if (!onlyRoom.isEmpty() && pm.room != onlyRoom) continue;
+        if (m_manualPowerHoldUntilMs.value(pm.deviceId, 0) > nowMs) continue;
+
+        // Small realistic room base standby load (router/gateway/outlets ~ 12W) + exact sum of room appliances
+        const double jitter = (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * 1.2;
+        const double totalW = qMax(5.0, qRound((12.0 + roomPower.value(pm.room, 0.0) + jitter) * 10.0) / 10.0);
+        const double v = qBound(216.0, qRound((220.0 + (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * 1.5) * 10.0) / 10.0, 224.0);
+        const double c = qRound((totalW / v) * 100.0) / 100.0;
+        double kwh = pm.state.value(QStringLiteral("energy_kwh")).toDouble(1.0);
+        if (deltaSec > 0.0) {
+            kwh += totalW * deltaSec / 3600000.0;
+        }
+        pm.state.insert(QStringLiteral("power_w"), totalW);
+        pm.state.insert(QStringLiteral("voltage_v"), v);
+        pm.state.insert(QStringLiteral("current_a"), c);
+        pm.state.insert(QStringLiteral("energy_kwh"), qRound(kwh * 1000.0) / 1000.0);
+
+        if (pushImmediately && isConnected()) {
+            sendMessage(ProtocolMessage::makeTelemetry(pm.deviceId, ++m_nextSeq, pm.buildTelemetryPayload()),
+                        QStringLiteral("电器开关联动实时功率上报"));
+        }
     }
 }
 
@@ -367,6 +413,7 @@ void SimulatorEngine::handleIncomingCommand(const ProtocolMessage &cmdMsg)
         if (st == QStringLiteral("ok")) {
             sendMessage(ProtocolMessage::makeTelemetry(d->deviceId, ++m_nextSeq, d->buildTelemetryPayload()),
                         QStringLiteral("命令后状态同步"));
+            recalculateRoomPowerMeters(0.0, d->room, true);
         }
         emit devicesUpdated();
     };

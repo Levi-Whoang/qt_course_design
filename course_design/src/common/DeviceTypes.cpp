@@ -16,6 +16,9 @@ QString deviceTypeToKey(DeviceType type)
     case DeviceType::PlantMonitor: return QStringLiteral("plant_monitor");
     case DeviceType::WaterTank: return QStringLiteral("water_tank");
     case DeviceType::PetFeeder: return QStringLiteral("pet_feeder");
+    case DeviceType::Dishwasher: return QStringLiteral("dishwasher");
+    case DeviceType::RiceCooker: return QStringLiteral("rice_cooker");
+    case DeviceType::Fridge: return QStringLiteral("fridge");
     default: return QStringLiteral("unknown");
     }
 }
@@ -34,6 +37,9 @@ DeviceType deviceTypeFromKey(const QString &key)
     if (k == QStringLiteral("plant_monitor")) return DeviceType::PlantMonitor;
     if (k == QStringLiteral("water_tank")) return DeviceType::WaterTank;
     if (k == QStringLiteral("pet_feeder")) return DeviceType::PetFeeder;
+    if (k == QStringLiteral("dishwasher")) return DeviceType::Dishwasher;
+    if (k == QStringLiteral("rice_cooker")) return DeviceType::RiceCooker;
+    if (k == QStringLiteral("fridge")) return DeviceType::Fridge;
     return DeviceType::Unknown;
 }
 
@@ -51,6 +57,9 @@ QString deviceTypeDisplayName(DeviceType type)
     case DeviceType::PlantMonitor: return QStringLiteral("植物养护灌溉");
     case DeviceType::WaterTank: return QStringLiteral("水箱水位水泵");
     case DeviceType::PetFeeder: return QStringLiteral("智能宠物喂食器");
+    case DeviceType::Dishwasher: return QStringLiteral("智能洗碗机");
+    case DeviceType::RiceCooker: return QStringLiteral("智能电饭煲");
+    case DeviceType::Fridge: return QStringLiteral("智能冰箱");
     default: return QStringLiteral("未知设备");
     }
 }
@@ -136,6 +145,72 @@ QString alertStatusDisplayName(AlertStatus status)
     }
 }
 
+bool DeviceInfo::isControllableAppliance() const
+{
+    switch (type) {
+    case DeviceType::Light:
+    case DeviceType::Curtain:
+    case DeviceType::AirConditioner:
+    case DeviceType::Fan:
+    case DeviceType::PlantMonitor:
+    case DeviceType::WaterTank:
+    case DeviceType::PetFeeder:
+    case DeviceType::Dishwasher:
+    case DeviceType::RiceCooker:
+    case DeviceType::Fridge:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool DeviceInfo::isApplianceOn() const
+{
+    if (status == DeviceStatus::Offline) return false;
+    switch (type) {
+    case DeviceType::Light:
+    case DeviceType::AirConditioner:
+    case DeviceType::Fan:
+    case DeviceType::Dishwasher:
+    case DeviceType::RiceCooker:
+    case DeviceType::Fridge:
+        return state.value(QStringLiteral("power")).toBool(false);
+    case DeviceType::Curtain:
+        return state.value(QStringLiteral("position")).toInt(0) > 0
+            || state.value(QStringLiteral("motor_state")).toString() == QStringLiteral("moving");
+    case DeviceType::PlantMonitor:
+    case DeviceType::WaterTank:
+        return state.value(QStringLiteral("pump_on")).toBool(false);
+    case DeviceType::PetFeeder:
+        return state.value(QStringLiteral("power")).toBool(false)
+            || state.value(QStringLiteral("feed_count_today")).toInt(0) > 0;
+    default:
+        return false;
+    }
+}
+
+QString DeviceInfo::powerStateText() const
+{
+    if (!isControllableAppliance()) {
+        return status == DeviceStatus::Offline ? QStringLiteral("离线") : QStringLiteral("监测中");
+    }
+    if (status == DeviceStatus::Offline) {
+        return QStringLiteral("关闭(离线)");
+    }
+    const bool on = isApplianceOn();
+    if (!on) {
+        return QStringLiteral("关闭");
+    }
+    if (type == DeviceType::Dishwasher) {
+        return QStringLiteral("开启(清洗中)");
+    }
+    if (type == DeviceType::RiceCooker) {
+        const QString stage = state.value(QStringLiteral("stage")).toString(QStringLiteral("heating"));
+        return stage == QStringLiteral("keep_warm") ? QStringLiteral("开启(保温中)") : QStringLiteral("开启(加热中)");
+    }
+    return QStringLiteral("开启");
+}
+
 QString DeviceInfo::summaryText() const
 {
     switch (type) {
@@ -202,6 +277,38 @@ QString DeviceInfo::summaryText() const
         const double food = state.value(QStringLiteral("pet_food_level")).toDouble(0.0);
         const int count = state.value(QStringLiteral("feed_count_today")).toInt(0);
         return QStringLiteral("余粮 %1% | 今日投喂 %2 次").arg(food, 0, 'f', 0).arg(count);
+    }
+    case DeviceType::Dishwasher: {
+        const bool loaded = state.value(QStringLiteral("dishes_loaded")).toBool(false);
+        const bool on = state.value(QStringLiteral("power")).toBool(false);
+        const QString mode = state.value(QStringLiteral("mode")).toString(QStringLiteral("standard"));
+        const int rem = state.value(QStringLiteral("remaining_min")).toInt(0);
+        if (on) {
+            return QStringLiteral("清洗中(%1) | 剩余 %2 min").arg(mode).arg(rem);
+        }
+        return loaded ? QStringLiteral("已放碗(待启动) | 待机") : QStringLiteral("未放碗 | 待机");
+    }
+    case DeviceType::RiceCooker: {
+        const bool on = state.value(QStringLiteral("power")).toBool(false);
+        const QString stage = state.value(QStringLiteral("stage")).toString(QStringLiteral("idle"));
+        const double temp = state.value(QStringLiteral("inner_temp")).toDouble(26.0);
+        const int rem = state.value(QStringLiteral("remaining_min")).toInt(0);
+        if (!on) {
+            return QStringLiteral("待机 | 锅温 %1℃").arg(temp, 0, 'f', 1);
+        }
+        if (stage == QStringLiteral("keep_warm")) {
+            return QStringLiteral("保温中 | 锅温 %1℃").arg(temp, 0, 'f', 1);
+        }
+        return QStringLiteral("加热煮饭中 | 锅温 %1℃ | 剩余 %2 min").arg(temp, 0, 'f', 1).arg(rem);
+    }
+    case DeviceType::Fridge: {
+        const bool on = state.value(QStringLiteral("power")).toBool(true);
+        const double ft = state.value(QStringLiteral("fridge_temp")).toDouble(4.0);
+        const double frz = state.value(QStringLiteral("freezer_temp")).toDouble(-18.0);
+        const QString mode = state.value(QStringLiteral("mode")).toString(QStringLiteral("smart"));
+        return on ? QStringLiteral("冷藏 %1℃ | 冷冻 %2℃ | %3")
+                        .arg(ft, 0, 'f', 1).arg(frz, 0, 'f', 1).arg(mode)
+                  : QStringLiteral("已关闭");
     }
     default:
         return QStringLiteral("-");

@@ -69,12 +69,50 @@ void SmartHomeIntegrationTests::T02_remoteControlAndAck()
     ctrl.sendDeviceCommand(QStringLiteral("ac_living_01"), QStringLiteral("set_ac"),
                            {{QStringLiteral("power"), true}, {QStringLiteral("target_temp"), 23.5}, {QStringLiteral("mode"), QStringLiteral("cool")}});
 
+    // Kitchen dishwasher safety check (reject before dishes loaded, allow after loading) & rice cooker remote heating
+    QString dishErrStatus;
+    connect(&ctrl, &SmartHomeController::commandFeedback, this,
+            [&](qint64, const QString &devId, const QString &st, const QString &) {
+                if (devId == QStringLiteral("dishwasher_kitchen_01") && st == QStringLiteral("error")) {
+                    dishErrStatus = st;
+                }
+            });
+    ctrl.sendDeviceCommand(QStringLiteral("dishwasher_kitchen_01"), QStringLiteral("set_dishwasher"),
+                           {{QStringLiteral("power"), true}, {QStringLiteral("mode"), QStringLiteral("standard")}});
+    QVERIFY(QTest::qWaitFor([&]() { return dishErrStatus == QStringLiteral("error"); }, 2500));
+
+    const double powerBefore = ctrl.totalCurrentPowerW();
+
+    ctrl.sendDeviceCommand(QStringLiteral("dishwasher_kitchen_01"), QStringLiteral("set_dishwasher"),
+                           {{QStringLiteral("dishes_loaded"), true}, {QStringLiteral("power"), true}, {QStringLiteral("mode"), QStringLiteral("quick")}});
+    ctrl.sendDeviceCommand(QStringLiteral("rice_cooker_kitchen_01"), QStringLiteral("set_cooker"),
+                           {{QStringLiteral("power"), true}, {QStringLiteral("mode"), QStringLiteral("cook")}});
+    ctrl.sendDeviceCommand(QStringLiteral("fridge_kitchen_01"), QStringLiteral("set_fridge"),
+                           {{QStringLiteral("power"), true}, {QStringLiteral("fridge_temp"), 2.5}, {QStringLiteral("freezer_temp"), -20.0}, {QStringLiteral("mode"), QStringLiteral("quick_cool")}});
+
     QVERIFY(QTest::qWaitFor([&]() {
         const auto light = ctrl.deviceById(QStringLiteral("light_living_01"));
         const auto ac = ctrl.deviceById(QStringLiteral("ac_living_01"));
+        const auto dish = ctrl.deviceById(QStringLiteral("dishwasher_kitchen_01"));
+        const auto cooker = ctrl.deviceById(QStringLiteral("rice_cooker_kitchen_01"));
+        const auto fridge = ctrl.deviceById(QStringLiteral("fridge_kitchen_01"));
         return light.state.value(QStringLiteral("brightness")).toInt() == 42
-               && qFuzzyCompare(ac.state.value(QStringLiteral("target_temp")).toDouble(), 23.5);
+               && qFuzzyCompare(ac.state.value(QStringLiteral("target_temp")).toDouble(), 23.5)
+               && dish.isApplianceOn()
+               && cooker.isApplianceOn()
+               && cooker.state.value(QStringLiteral("stage")).toString() == QStringLiteral("heating")
+               && fridge.isApplianceOn()
+               && qFuzzyCompare(fridge.state.value(QStringLiteral("fridge_temp")).toDouble(), 2.5)
+               && ctrl.totalCurrentPowerW() > powerBefore + 1200.0;
     }, 3000));
+
+    // Verify updated room assignments: bedroom AC, study AC, balcony pet feeder, kitchen appliances (including fridge)
+    QCOMPARE(ctrl.deviceById(QStringLiteral("ac_bedroom_01")).room, QStringLiteral("卧室"));
+    QCOMPARE(ctrl.deviceById(QStringLiteral("ac_study_01")).room, QStringLiteral("书房"));
+    QCOMPARE(ctrl.deviceById(QStringLiteral("pet_balcony_01")).room, QStringLiteral("阳台"));
+    QCOMPARE(ctrl.deviceById(QStringLiteral("dishwasher_kitchen_01")).room, QStringLiteral("厨房"));
+    QCOMPARE(ctrl.deviceById(QStringLiteral("rice_cooker_kitchen_01")).room, QStringLiteral("厨房"));
+    QCOMPARE(ctrl.deviceById(QStringLiteral("fridge_kitchen_01")).room, QStringLiteral("厨房"));
 
     const auto cmdLogs = ctrl.database()->loadRecentCommandLogs(20);
     QVERIFY(cmdLogs.size() >= 2);

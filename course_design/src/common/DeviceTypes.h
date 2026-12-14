@@ -22,7 +22,10 @@ enum class DeviceType {
     PowerMeter,
     PlantMonitor,
     WaterTank,
-    PetFeeder
+    PetFeeder,
+    Dishwasher,
+    RiceCooker,
+    Fridge
 };
 
 enum class DeviceStatus {
@@ -74,6 +77,9 @@ struct DeviceInfo {
     double runtimeHours = 0.0;  // Accumulated runtime for lighting/appliances
     double energyKwh = 0.0;     // Accumulated energy consumption
 
+    bool isControllableAppliance() const;
+    bool isApplianceOn() const;
+    QString powerStateText() const;
     QString summaryText() const;
 };
 

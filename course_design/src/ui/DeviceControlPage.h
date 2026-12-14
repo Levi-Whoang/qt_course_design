@@ -43,6 +43,9 @@ private:
     void buildPlantPanel();
     void buildWaterTankPanel();
     void buildPetFeederPanel();
+    void buildDishwasherPanel();
+    void buildRiceCookerPanel();
+    void buildFridgePanel();
     void refreshRoomCombo();
     void updateDetailPanel(const DeviceInfo &device);
 
@@ -61,6 +64,7 @@ private:
     // Detail header
     StatusIndicator *m_detailDot = nullptr;
     QLabel *m_detailName = nullptr;
+    QLabel *m_detailPowerBadge = nullptr;
     QLabel *m_detailMeta = nullptr;
     QLabel *m_feedbackLabel = nullptr;
 
@@ -117,6 +121,25 @@ private:
     QProgressBar *m_petFoodBar = nullptr;
     QLabel *m_petInfoLabel = nullptr;
     QSpinBox *m_petGramsSpin = nullptr;
+
+    // Dishwasher controls (Page 9 - Kitchen)
+    QLabel *m_dishLoadedLabel = nullptr;
+    QLabel *m_dishStatusLabel = nullptr;
+    QComboBox *m_dishModeCombo = nullptr;
+    QPushButton *m_dishStartBtn = nullptr;
+
+    // Rice cooker controls (Page 10 - Kitchen)
+    QLabel *m_cookerStageLabel = nullptr;
+    QProgressBar *m_cookerTempBar = nullptr;
+    QComboBox *m_cookerModeCombo = nullptr;
+    QLabel *m_cookerStatsLabel = nullptr;
+
+    // Smart Fridge controls (Page 11 - Kitchen)
+    QCheckBox *m_fridgePowerChk = nullptr;
+    QDoubleSpinBox *m_fridgeTempSpin = nullptr;
+    QDoubleSpinBox *m_freezerTempSpin = nullptr;
+    QComboBox *m_fridgeModeCombo = nullptr;
+    QLabel *m_fridgeStatsLabel = nullptr;
 };
 
 } // namespace SmartHome

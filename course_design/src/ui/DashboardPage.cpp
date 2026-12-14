@@ -233,43 +233,12 @@ void DashboardPage::rebuildRoomCards()
         QString powerLine;
         QStringList quickStates;
 
-        auto isApplianceType = [](DeviceType t) {
-            return t == DeviceType::Light
-                || t == DeviceType::Curtain
-                || t == DeviceType::AirConditioner
-                || t == DeviceType::Fan
-                || t == DeviceType::PlantMonitor
-                || t == DeviceType::WaterTank
-                || t == DeviceType::PetFeeder;
-        };
-
-        auto isApplianceActive = [](const DeviceInfo &d) {
-            if (d.status == DeviceStatus::Offline) return false;
-            switch (d.type) {
-            case DeviceType::Light:
-            case DeviceType::AirConditioner:
-            case DeviceType::Fan:
-                return d.state.value(QStringLiteral("power")).toBool(false);
-            case DeviceType::Curtain:
-                return d.state.value(QStringLiteral("position")).toInt(0) > 0
-                    || d.state.value(QStringLiteral("motor_state")).toString() == QStringLiteral("moving");
-            case DeviceType::PlantMonitor:
-            case DeviceType::WaterTank:
-                return d.state.value(QStringLiteral("pump_on")).toBool(false);
-            case DeviceType::PetFeeder:
-                return d.state.value(QStringLiteral("power")).toBool(false)
-                    || d.state.value(QStringLiteral("feed_count_today")).toInt(0) > 0;
-            default:
-                return false;
-            }
-        };
-
         for (const auto &d : roomDevs) {
             if (d.status != DeviceStatus::Offline) ++onlineCnt;
             if (d.status == DeviceStatus::Alert) hasAlert = true;
-            if (isApplianceType(d.type)) {
+            if (d.isControllableAppliance()) {
                 ++applianceTotalCnt;
-                if (isApplianceActive(d)) ++applianceActiveCnt;
+                if (d.isApplianceOn()) ++applianceActiveCnt;
             }
             if (d.type == DeviceType::EnvSensor) {
                 envLine = QStringLiteral("环境: %1").arg(d.summaryText());

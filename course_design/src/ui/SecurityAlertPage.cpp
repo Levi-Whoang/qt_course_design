@@ -120,11 +120,14 @@ void SecurityAlertPage::setupUi()
     auto *ackBtn = new QPushButton(QStringLiteral("确认选中告警"), actionCard);
     auto *closeBtn = new QPushButton(QStringLiteral("关闭选中告警"), actionCard);
     closeBtn->setProperty("success", true);
+    auto *resolveAllBtn = new QPushButton(QStringLiteral("一键全部处理"), actionCard);
+    resolveAllBtn->setProperty("success", true);
 
     actRow->addWidget(new QLabel(QStringLiteral("处置备注:"), actionCard));
     actRow->addWidget(m_remarkEdit, 1);
     actRow->addWidget(ackBtn);
     actRow->addWidget(closeBtn);
+    actRow->addWidget(resolveAllBtn);
     root->addWidget(actionCard);
 
     connect(m_armToggleBtn, &QPushButton::clicked, this, [this]() {
@@ -135,6 +138,7 @@ void SecurityAlertPage::setupUi()
     connect(m_statusFilter, qOverload<int>(&QComboBox::currentIndexChanged), this, &SecurityAlertPage::refreshAlerts);
     connect(ackBtn, &QPushButton::clicked, this, &SecurityAlertPage::onAcknowledgeSelected);
     connect(closeBtn, &QPushButton::clicked, this, &SecurityAlertPage::onCloseSelected);
+    connect(resolveAllBtn, &QPushButton::clicked, this, &SecurityAlertPage::onResolveAll);
 }
 
 void SecurityAlertPage::refreshAlerts()
@@ -231,6 +235,15 @@ void SecurityAlertPage::onCloseSelected()
                                ? QStringLiteral("已处置并闭环关闭")
                                : m_remarkEdit->text().trimmed();
     m_controller->updateAlert(a.id, AlertStatus::Closed, remark);
+    m_remarkEdit->clear();
+}
+
+void SecurityAlertPage::onResolveAll()
+{
+    const QString remark = m_remarkEdit->text().trimmed().isEmpty()
+                               ? QStringLiteral("一键批量处理并关闭")
+                               : m_remarkEdit->text().trimmed();
+    m_controller->resolveAllAlerts(remark);
     m_remarkEdit->clear();
 }
 

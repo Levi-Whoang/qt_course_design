@@ -66,9 +66,12 @@ QWidget *SceneRulePage::buildSceneTab()
     auto *btnRow = new QHBoxLayout();
     auto *execBtn = new QPushButton(QStringLiteral("一键执行选中场景"), leftBox);
     execBtn->setProperty("success", true);
+    auto *editBtn = new QPushButton(QStringLiteral("修改选中场景"), leftBox);
+    editBtn->setProperty("secondary", true);
     auto *delBtn = new QPushButton(QStringLiteral("删除自定义场景"), leftBox);
     delBtn->setProperty("danger", true);
     btnRow->addWidget(execBtn);
+    btnRow->addWidget(editBtn);
     btnRow->addWidget(delBtn);
     leftLay->addLayout(btnRow);
 
@@ -88,20 +91,20 @@ QWidget *SceneRulePage::buildSceneTab()
     leftLay->addWidget(logLabel);
     leftLay->addWidget(m_sceneExecLog);
 
-    // Right: Custom Scene Builder
-    auto *rightBox = new QGroupBox(QStringLiteral("新建 / 编辑自定义场景"), tab);
-    auto *rightLay = new QVBoxLayout(rightBox);
+    // Right: Scene Builder & Editor (supports both new and existing scenes)
+    m_sceneEditorBox = new QGroupBox(QStringLiteral("新建场景（或点击左侧“修改选中场景”）"), tab);
+    auto *rightLay = new QVBoxLayout(m_sceneEditorBox);
     auto *form = new QFormLayout();
 
-    m_newSceneNameEdit = new QLineEdit(rightBox);
+    m_newSceneNameEdit = new QLineEdit(m_sceneEditorBox);
     m_newSceneNameEdit->setPlaceholderText(QStringLiteral("例如：观影模式 / 午休模式"));
-    m_newSceneDescEdit = new QLineEdit(rightBox);
+    m_newSceneDescEdit = new QLineEdit(m_sceneEditorBox);
     m_newSceneDescEdit->setPlaceholderText(QStringLiteral("简要描述场景效果"));
     form->addRow(QStringLiteral("场景名称:"), m_newSceneNameEdit);
     form->addRow(QStringLiteral("场景说明:"), m_newSceneDescEdit);
 
-    m_actionDeviceCombo = new QComboBox(rightBox);
-    m_actionPresetCombo = new QComboBox(rightBox);
+    m_actionDeviceCombo = new QComboBox(m_sceneEditorBox);
+    m_actionPresetCombo = new QComboBox(m_sceneEditorBox);
     m_actionPresetCombo->addItem(QStringLiteral("开灯 80%"), QStringLiteral("set_light|{\"power\":true,\"brightness\":80}"));
     m_actionPresetCombo->addItem(QStringLiteral("开夜灯 20%"), QStringLiteral("set_light|{\"power\":true,\"brightness\":20}"));
     m_actionPresetCombo->addItem(QStringLiteral("关灯"), QStringLiteral("set_light|{\"power\":false,\"brightness\":0}"));
@@ -114,38 +117,57 @@ QWidget *SceneRulePage::buildSceneTab()
     m_actionPresetCombo->addItem(QStringLiteral("关闭风扇"), QStringLiteral("set_fan|{\"power\":false,\"speed\":0}"));
     m_actionPresetCombo->addItem(QStringLiteral("植物灌溉 5秒"), QStringLiteral("irrigate|{\"pump_on\":true,\"duration_sec\":5}"));
     m_actionPresetCombo->addItem(QStringLiteral("宠物投喂 30g"), QStringLiteral("feed|{\"grams\":30}"));
+    m_actionPresetCombo->addItem(QStringLiteral("洗碗机标准洗"), QStringLiteral("set_dishwasher|{\"power\":true,\"mode\":\"standard\"}"));
+    m_actionPresetCombo->addItem(QStringLiteral("电饭煲远程加热煮饭"), QStringLiteral("set_cooker|{\"power\":true,\"mode\":\"cook\"}"));
+    m_actionPresetCombo->addItem(QStringLiteral("电饭煲切换保温"), QStringLiteral("set_cooker|{\"power\":true,\"mode\":\"keep_warm\"}"));
+    m_actionPresetCombo->addItem(QStringLiteral("冰箱节能模式 (4℃/-18℃)"), QStringLiteral("set_fridge|{\"power\":true,\"mode\":\"eco\",\"fridge_temp\":4,\"freezer_temp\":-18}"));
+    m_actionPresetCombo->addItem(QStringLiteral("冰箱速冷模式 (2℃/-22℃)"), QStringLiteral("set_fridge|{\"power\":true,\"mode\":\"quick_cool\",\"fridge_temp\":2,\"freezer_temp\":-22}"));
+    m_actionPresetCombo->addItem(QStringLiteral("冰箱假日模式 (8℃/-18℃)"), QStringLiteral("set_fridge|{\"power\":true,\"mode\":\"holiday\",\"fridge_temp\":8,\"freezer_temp\":-18}"));
 
     form->addRow(QStringLiteral("目标设备:"), m_actionDeviceCombo);
     form->addRow(QStringLiteral("预设动作:"), m_actionPresetCombo);
     rightLay->addLayout(form);
 
     auto *addActRow = new QHBoxLayout();
-    auto *addActBtn = new QPushButton(QStringLiteral("+ 添加到动作列表"), rightBox);
+    auto *addActBtn = new QPushButton(QStringLiteral("+ 添加动作"), m_sceneEditorBox);
     addActBtn->setProperty("secondary", true);
-    auto *clearActBtn = new QPushButton(QStringLiteral("清空草稿"), rightBox);
+    auto *remActBtn = new QPushButton(QStringLiteral("- 删除选中动作"), m_sceneEditorBox);
+    remActBtn->setProperty("secondary", true);
+    auto *clearActBtn = new QPushButton(QStringLiteral("清空草稿"), m_sceneEditorBox);
     clearActBtn->setProperty("secondary", true);
     addActRow->addWidget(addActBtn);
+    addActRow->addWidget(remActBtn);
     addActRow->addWidget(clearActBtn);
     rightLay->addLayout(addActRow);
 
-    m_draftActionList = new QListWidget(rightBox);
+    m_draftActionList = new QListWidget(m_sceneEditorBox);
     rightLay->addWidget(m_draftActionList, 1);
 
-    auto *saveSceneBtn = new QPushButton(QStringLiteral("保存为新场景"), rightBox);
-    rightLay->addWidget(saveSceneBtn);
+    auto *saveRow = new QHBoxLayout();
+    m_saveSceneBtn = new QPushButton(QStringLiteral("保存为新场景"), m_sceneEditorBox);
+    m_cancelEditBtn = new QPushButton(QStringLiteral("取消修改"), m_sceneEditorBox);
+    m_cancelEditBtn->setProperty("secondary", true);
+    m_cancelEditBtn->setVisible(false);
+    saveRow->addWidget(m_saveSceneBtn, 1);
+    saveRow->addWidget(m_cancelEditBtn);
+    rightLay->addLayout(saveRow);
 
     root->addWidget(leftBox, 3);
-    root->addWidget(rightBox, 2);
+    root->addWidget(m_sceneEditorBox, 2);
 
     connect(m_sceneList, &QListWidget::currentRowChanged, this, &SceneRulePage::onSceneSelected);
+    connect(m_sceneList, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) { onEditSelectedScene(); });
     connect(execBtn, &QPushButton::clicked, this, &SceneRulePage::onExecuteSelectedScene);
+    connect(editBtn, &QPushButton::clicked, this, &SceneRulePage::onEditSelectedScene);
     connect(delBtn, &QPushButton::clicked, this, &SceneRulePage::onDeleteSelectedScene);
     connect(addActBtn, &QPushButton::clicked, this, &SceneRulePage::onAddDraftAction);
+    connect(remActBtn, &QPushButton::clicked, this, &SceneRulePage::onRemoveDraftAction);
     connect(clearActBtn, &QPushButton::clicked, this, [this]() {
         m_draftActions.clear();
         m_draftActionList->clear();
     });
-    connect(saveSceneBtn, &QPushButton::clicked, this, &SceneRulePage::onSaveCustomScene);
+    connect(m_saveSceneBtn, &QPushButton::clicked, this, &SceneRulePage::onSaveCustomScene);
+    connect(m_cancelEditBtn, &QPushButton::clicked, this, &SceneRulePage::onResetSceneEditor);
 
     return tab;
 }
@@ -207,7 +229,7 @@ QWidget *SceneRulePage::buildRuleTab()
     form->addRow(QStringLiteral("触发类型:"), m_ruleTriggerTypeCombo);
 
     m_ruleRoomCombo = new QComboBox(rightBox);
-    m_ruleRoomCombo->addItems({QStringLiteral("全部房间"), QStringLiteral("客厅"), QStringLiteral("卧室"), QStringLiteral("书房"), QStringLiteral("阳台"), QStringLiteral("餐厅")});
+    m_ruleRoomCombo->addItems({QStringLiteral("全部房间"), QStringLiteral("客厅"), QStringLiteral("卧室"), QStringLiteral("书房"), QStringLiteral("阳台"), QStringLiteral("厨房")});
     form->addRow(QStringLiteral("监测房间:"), m_ruleRoomCombo);
 
     m_ruleMetricCombo = new QComboBox(rightBox);
@@ -252,6 +274,9 @@ QWidget *SceneRulePage::buildRuleTab()
     m_ruleTargetActionCombo->addItem(QStringLiteral("植物自动灌溉 5秒"), QStringLiteral("irrigate|{\"pump_on\":true,\"duration_sec\":5}"));
     m_ruleTargetActionCombo->addItem(QStringLiteral("启动补水泵"), QStringLiteral("set_pump|{\"pump_on\":true}"));
     m_ruleTargetActionCombo->addItem(QStringLiteral("宠物定时投喂 30g"), QStringLiteral("feed|{\"grams\":30}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("洗碗机启动标准洗"), QStringLiteral("set_dishwasher|{\"power\":true,\"mode\":\"standard\"}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("电饭煲定时加热煮饭"), QStringLiteral("set_cooker|{\"power\":true,\"mode\":\"cook\"}"));
+    m_ruleTargetActionCombo->addItem(QStringLiteral("冰箱切换节能模式"), QStringLiteral("set_fridge|{\"power\":true,\"mode\":\"eco\",\"fridge_temp\":4,\"freezer_temp\":-18}"));
     form->addRow(QStringLiteral("联动设备:"), m_ruleTargetDeviceCombo);
     form->addRow(QStringLiteral("联动动作:"), m_ruleTargetActionCombo);
 
@@ -289,17 +314,19 @@ void SceneRulePage::refreshDeviceChoices()
             combo->addItem(QStringLiteral("卧室吸顶灯 (light_bedroom_01)"), QStringLiteral("light_bedroom_01"));
             combo->addItem(QStringLiteral("客厅电动窗帘 (curtain_living_01)"), QStringLiteral("curtain_living_01"));
             combo->addItem(QStringLiteral("客厅变频空调 (ac_living_01)"), QStringLiteral("ac_living_01"));
+            combo->addItem(QStringLiteral("卧室变频空调 (ac_bedroom_01)"), QStringLiteral("ac_bedroom_01"));
+            combo->addItem(QStringLiteral("书房变频空调 (ac_study_01)"), QStringLiteral("ac_study_01"));
             combo->addItem(QStringLiteral("书房循环扇 (fan_study_01)"), QStringLiteral("fan_study_01"));
             combo->addItem(QStringLiteral("阳台盆栽灌溉 (plant_balcony_01)"), QStringLiteral("plant_balcony_01"));
             combo->addItem(QStringLiteral("阳台蓄水箱 (water_balcony_01)"), QStringLiteral("water_balcony_01"));
-            combo->addItem(QStringLiteral("智能宠物喂食器 (pet_dining_01)"), QStringLiteral("pet_dining_01"));
+            combo->addItem(QStringLiteral("阳台智能宠物喂食器 (pet_balcony_01)"), QStringLiteral("pet_balcony_01"));
+            combo->addItem(QStringLiteral("厨房智能洗碗机 (dishwasher_kitchen_01)"), QStringLiteral("dishwasher_kitchen_01"));
+            combo->addItem(QStringLiteral("厨房智能电饭煲 (rice_cooker_kitchen_01)"), QStringLiteral("rice_cooker_kitchen_01"));
+            combo->addItem(QStringLiteral("厨房智能冰箱 (fridge_kitchen_01)"), QStringLiteral("fridge_kitchen_01"));
             return;
         }
         for (const auto &d : devs) {
-            if (d.type == DeviceType::Light || d.type == DeviceType::Curtain
-                || d.type == DeviceType::AirConditioner || d.type == DeviceType::Fan
-                || d.type == DeviceType::PlantMonitor || d.type == DeviceType::WaterTank
-                || d.type == DeviceType::PetFeeder) {
+            if (d.isControllableAppliance()) {
                 combo->addItem(QStringLiteral("%1 - %2 (%3)").arg(d.room, d.name, d.deviceId), d.deviceId);
             }
         }
@@ -355,6 +382,47 @@ void SceneRulePage::onExecuteSelectedScene()
     m_controller->executeScene(item->data(Qt::UserRole).toString());
 }
 
+void SceneRulePage::onEditSelectedScene()
+{
+    auto *item = m_sceneList->currentItem();
+    if (!item) {
+        QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("请先在左侧选中要修改的场景。"));
+        return;
+    }
+    const QString sid = item->data(Qt::UserRole).toString();
+    for (const auto &s : m_controller->allScenes()) {
+        if (s.sceneId == sid) {
+            m_editingSceneId = s.sceneId;
+            m_editingBuiltIn = s.builtIn;
+            m_newSceneNameEdit->setText(s.name);
+            m_newSceneDescEdit->setText(s.description);
+            m_draftActions = s.actions;
+            m_draftActionList->clear();
+            for (const auto &act : m_draftActions) {
+                const QString pJson = QString::fromUtf8(QJsonDocument(act.params).toJson(QJsonDocument::Compact));
+                m_draftActionList->addItem(QStringLiteral("%1 → %2 %3").arg(act.deviceId, act.command, pJson));
+            }
+            m_sceneEditorBox->setTitle(QStringLiteral("正在修改场景：%1").arg(s.name));
+            m_saveSceneBtn->setText(QStringLiteral("保存对【%1】的修改").arg(s.name));
+            m_cancelEditBtn->setVisible(true);
+            break;
+        }
+    }
+}
+
+void SceneRulePage::onResetSceneEditor()
+{
+    m_editingSceneId.clear();
+    m_editingBuiltIn = false;
+    m_newSceneNameEdit->clear();
+    m_newSceneDescEdit->clear();
+    m_draftActions.clear();
+    m_draftActionList->clear();
+    m_sceneEditorBox->setTitle(QStringLiteral("新建场景（或点击左侧“修改选中场景”）"));
+    m_saveSceneBtn->setText(QStringLiteral("保存为新场景"));
+    m_cancelEditBtn->setVisible(false);
+}
+
 void SceneRulePage::onAddDraftAction()
 {
     const QString devId = m_actionDeviceCombo->currentData().toString();
@@ -372,6 +440,14 @@ void SceneRulePage::onAddDraftAction()
                                    .arg(act.deviceId, act.command, preset.mid(sep + 1)));
 }
 
+void SceneRulePage::onRemoveDraftAction()
+{
+    const int row = m_draftActionList->currentRow();
+    if (row < 0 || row >= m_draftActions.size()) return;
+    m_draftActions.removeAt(row);
+    delete m_draftActionList->takeItem(row);
+}
+
 void SceneRulePage::onSaveCustomScene()
 {
     const QString name = m_newSceneNameEdit->text().trimmed();
@@ -380,20 +456,25 @@ void SceneRulePage::onSaveCustomScene()
         return;
     }
 
+    const bool isEditing = !m_editingSceneId.isEmpty();
     SceneConfig sc;
-    sc.sceneId = QStringLiteral("scene_custom_") + QUuid::createUuid().toString(QUuid::Id128).left(8);
+    sc.sceneId = isEditing
+                     ? m_editingSceneId
+                     : (QStringLiteral("scene_custom_") + QUuid::createUuid().toString(QUuid::Id128).left(8));
     sc.name = name;
     sc.description = m_newSceneDescEdit->text().trimmed();
-    sc.builtIn = false;
+    sc.builtIn = isEditing ? m_editingBuiltIn : false;
     sc.actions = m_draftActions;
 
     if (m_controller->saveScene(sc)) {
-        m_newSceneNameEdit->clear();
-        m_newSceneDescEdit->clear();
-        m_draftActions.clear();
-        m_draftActionList->clear();
-        m_sceneExecLog->appendPlainText(QStringLiteral("[%1] 已保存自定义场景：%2")
-                                            .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")), sc.name));
+        m_sceneExecLog->appendPlainText(
+            QStringLiteral("[%1] %2场景：%3（共 %4 条动作）")
+                .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")),
+                     isEditing ? QStringLiteral("已更新") : QStringLiteral("已新建"),
+                     sc.name)
+                .arg(sc.actions.size()));
+        onResetSceneEditor();
+        onSceneSelected();
     }
 }
 

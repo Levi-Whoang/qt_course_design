@@ -4,10 +4,12 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -25,7 +27,10 @@ private slots:
     void refreshScenes();
     void onSceneSelected();
     void onExecuteSelectedScene();
+    void onEditSelectedScene();
+    void onResetSceneEditor();
     void onAddDraftAction();
+    void onRemoveDraftAction();
     void onSaveCustomScene();
     void onDeleteSelectedScene();
     void onSceneExecutionUpdated(const QString &sceneName, const QString &summary, bool finished);
@@ -50,13 +55,18 @@ private:
     QTableWidget *m_sceneActionsTable = nullptr;
     QPlainTextEdit *m_sceneExecLog = nullptr;
 
-    // Custom scene editor widgets
+    // Custom / existing scene editor widgets
+    QGroupBox *m_sceneEditorBox = nullptr;
+    QString m_editingSceneId;
+    bool m_editingBuiltIn = false;
     QLineEdit *m_newSceneNameEdit = nullptr;
     QLineEdit *m_newSceneDescEdit = nullptr;
     QComboBox *m_actionDeviceCombo = nullptr;
     QComboBox *m_actionPresetCombo = nullptr;
     QList<SceneAction> m_draftActions;
     QListWidget *m_draftActionList = nullptr;
+    QPushButton *m_saveSceneBtn = nullptr;
+    QPushButton *m_cancelEditBtn = nullptr;
 
     // Rule tab widgets
     QTableWidget *m_ruleTable = nullptr;

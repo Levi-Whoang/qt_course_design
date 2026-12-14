@@ -35,6 +35,7 @@ public:
     // Alerts
     qint64 insertAlert(const AlertRecord &alert);
     bool updateAlertStatus(qint64 alertId, AlertStatus status, const QString &remark);
+    int closeAllOpenAlerts(const QString &remark);
     QList<AlertRecord> loadAlerts(int limit = 200);
 
     // Command logs

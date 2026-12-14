@@ -63,6 +63,9 @@ void DeviceControlPage::setupUi()
     m_typeFilter->addItem(QStringLiteral("植物养护灌溉"), QStringLiteral("plant_monitor"));
     m_typeFilter->addItem(QStringLiteral("水箱水位水泵"), QStringLiteral("water_tank"));
     m_typeFilter->addItem(QStringLiteral("智能宠物喂食器"), QStringLiteral("pet_feeder"));
+    m_typeFilter->addItem(QStringLiteral("智能洗碗机"), QStringLiteral("dishwasher"));
+    m_typeFilter->addItem(QStringLiteral("智能电饭煲"), QStringLiteral("rice_cooker"));
+    m_typeFilter->addItem(QStringLiteral("智能冰箱"), QStringLiteral("fridge"));
 
     m_statusFilter = new QComboBox(filterCard);
     m_statusFilter->addItem(QStringLiteral("全部状态"), QStringLiteral("all"));
@@ -100,12 +103,13 @@ void DeviceControlPage::setupUi()
     m_tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_tableView->horizontalHeader()->setStretchLastSection(false);
     m_tableView->horizontalHeader()->setSectionResizeMode(DeviceTableModel::ColSummary, QHeaderView::Stretch);
-    m_tableView->setColumnWidth(DeviceTableModel::ColStatus, 74);
-    m_tableView->setColumnWidth(DeviceTableModel::ColName, 125);
-    m_tableView->setColumnWidth(DeviceTableModel::ColRoom, 64);
-    m_tableView->setColumnWidth(DeviceTableModel::ColType, 102);
-    m_tableView->setColumnWidth(DeviceTableModel::ColHealth, 62);
-    m_tableView->setColumnWidth(DeviceTableModel::ColLastSeen, 76);
+    m_tableView->setColumnWidth(DeviceTableModel::ColStatus, 68);
+    m_tableView->setColumnWidth(DeviceTableModel::ColPower, 86);
+    m_tableView->setColumnWidth(DeviceTableModel::ColName, 122);
+    m_tableView->setColumnWidth(DeviceTableModel::ColRoom, 58);
+    m_tableView->setColumnWidth(DeviceTableModel::ColType, 96);
+    m_tableView->setColumnWidth(DeviceTableModel::ColHealth, 58);
+    m_tableView->setColumnWidth(DeviceTableModel::ColLastSeen, 74);
 
     auto *detailCard = new QFrame(splitter);
     detailCard->setProperty("card", true);
@@ -118,8 +122,12 @@ void DeviceControlPage::setupUi()
     m_detailDot = new StatusIndicator(detailCard);
     m_detailName = new QLabel(QStringLiteral("请选择左侧设备"), detailCard);
     m_detailName->setStyleSheet(QStringLiteral("font-size: 16px; font-weight: 700; color: #0f172a;"));
+    m_detailPowerBadge = new QLabel(QStringLiteral("未选中"), detailCard);
+    m_detailPowerBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_detailPowerBadge->setStyleSheet(QStringLiteral("padding: 3px 10px; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 600;"));
     hdrRow->addWidget(m_detailDot);
     hdrRow->addWidget(m_detailName, 1);
+    hdrRow->addWidget(m_detailPowerBadge);
     dLay->addLayout(hdrRow);
 
     m_detailMeta = new QLabel(QStringLiteral("选中列表中的设备后，可在此查看实时状态并下发控制命令"), detailCard);
@@ -148,6 +156,9 @@ void DeviceControlPage::setupUi()
     buildPlantPanel();       // Page 6
     buildWaterTankPanel();   // Page 7
     buildPetFeederPanel();   // Page 8
+    buildDishwasherPanel();  // Page 9
+    buildRiceCookerPanel();  // Page 10
+    buildFridgePanel();      // Page 11
 
     dLay->addWidget(m_controlStack, 1);
 
@@ -593,6 +604,206 @@ void DeviceControlPage::buildPetFeederPanel()
     });
 }
 
+void DeviceControlPage::buildDishwasherPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("厨房智能洗碗机远程控制"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_dishLoadedLabel = new QLabel(QStringLiteral("未检测到碗筷（需先放入碗筷才可启动）"), box);
+    m_dishLoadedLabel->setWordWrap(true);
+    m_dishLoadedLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #b45309;"));
+    form->addRow(QStringLiteral("碗筷检测:"), m_dishLoadedLabel);
+
+    m_dishStatusLabel = new QLabel(QStringLiteral("运行状态: 待机 | 剩余 0 min | 功率 2.0 W"), box);
+    m_dishStatusLabel->setStyleSheet(QStringLiteral("color: #334155; font-weight: 600;"));
+    form->addRow(QStringLiteral("工作状态:"), m_dishStatusLabel);
+
+    m_dishModeCombo = new QComboBox(box);
+    m_dishModeCombo->addItem(QStringLiteral("标准洗 (35 分钟)"), QStringLiteral("standard"));
+    m_dishModeCombo->addItem(QStringLiteral("快速洗 (20 分钟)"), QStringLiteral("quick"));
+    m_dishModeCombo->addItem(QStringLiteral("强力洗 (50 分钟)"), QStringLiteral("heavy"));
+    m_dishModeCombo->addItem(QStringLiteral("高温除菌洗 (45 分钟)"), QStringLiteral("sanitize"));
+    form->addRow(QStringLiteral("清洗模式:"), m_dishModeCombo);
+
+    auto *loadRow = new QHBoxLayout();
+    auto *loadBtn = new QPushButton(QStringLiteral("放入碗筷"), box);
+    loadBtn->setProperty("secondary", true);
+    auto *unloadBtn = new QPushButton(QStringLiteral("取出碗筷"), box);
+    unloadBtn->setProperty("secondary", true);
+    loadRow->addWidget(loadBtn);
+    loadRow->addWidget(unloadBtn);
+    form->addRow(QStringLiteral("餐具操作:"), loadRow);
+
+    auto *ctrlRow = new QHBoxLayout();
+    m_dishStartBtn = new QPushButton(QStringLiteral("远程启动洗碗机"), box);
+    m_dishStartBtn->setProperty("success", true);
+    auto *stopBtn = new QPushButton(QStringLiteral("停止清洗"), box);
+    stopBtn->setProperty("danger", true);
+    ctrlRow->addWidget(m_dishStartBtn);
+    ctrlRow->addWidget(stopBtn);
+    form->addRow(ctrlRow);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(loadBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_dishwasher"), {
+            {QStringLiteral("dishes_loaded"), true}
+        });
+    });
+    connect(unloadBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_dishwasher"), {
+            {QStringLiteral("dishes_loaded"), false}
+        });
+    });
+    connect(m_dishStartBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_dishwasher"), {
+            {QStringLiteral("power"), true},
+            {QStringLiteral("mode"), m_dishModeCombo->currentData().toString()}
+        });
+    });
+    connect(stopBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_dishwasher"), {
+            {QStringLiteral("power"), false}
+        });
+    });
+}
+
+void DeviceControlPage::buildRiceCookerPanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("厨房智能电饭煲远程加热控制"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_cookerStageLabel = new QLabel(QStringLiteral("当前阶段: 待机"), box);
+    m_cookerStageLabel->setStyleSheet(QStringLiteral("font-weight: 700; color: #334155;"));
+    form->addRow(QStringLiteral("运行阶段:"), m_cookerStageLabel);
+
+    m_cookerTempBar = new QProgressBar(box);
+    m_cookerTempBar->setRange(20, 105);
+    m_cookerTempBar->setValue(26);
+    m_cookerTempBar->setFormat(QStringLiteral("内胆温度 26.5 ℃"));
+    form->addRow(QStringLiteral("实时锅温:"), m_cookerTempBar);
+
+    m_cookerModeCombo = new QComboBox(box);
+    m_cookerModeCombo->addItem(QStringLiteral("精煮饭 (30 分钟)"), QStringLiteral("cook"));
+    m_cookerModeCombo->addItem(QStringLiteral("快煮饭 (20 分钟)"), QStringLiteral("quick_cook"));
+    m_cookerModeCombo->addItem(QStringLiteral("营养煮粥 (45 分钟)"), QStringLiteral("porridge"));
+    m_cookerModeCombo->addItem(QStringLiteral("恒温保温 (65℃)"), QStringLiteral("keep_warm"));
+    form->addRow(QStringLiteral("烹饪模式:"), m_cookerModeCombo);
+
+    m_cookerStatsLabel = new QLabel(QStringLiteral("剩余时间: 0 min | 实时功率: 1.5 W"), box);
+    m_cookerStatsLabel->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
+    form->addRow(QStringLiteral("运行参数:"), m_cookerStatsLabel);
+
+    auto *btnRow = new QHBoxLayout();
+    auto *startBtn = new QPushButton(QStringLiteral("远程启动加热"), box);
+    startBtn->setProperty("success", true);
+    auto *warmBtn = new QPushButton(QStringLiteral("切换保温"), box);
+    warmBtn->setProperty("secondary", true);
+    auto *stopBtn = new QPushButton(QStringLiteral("停止加热"), box);
+    stopBtn->setProperty("danger", true);
+    btnRow->addWidget(startBtn);
+    btnRow->addWidget(warmBtn);
+    btnRow->addWidget(stopBtn);
+    form->addRow(btnRow);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(startBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_cooker"), {
+            {QStringLiteral("power"), true},
+            {QStringLiteral("mode"), m_cookerModeCombo->currentData().toString()}
+        });
+    });
+    connect(warmBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_cooker"), {
+            {QStringLiteral("power"), true},
+            {QStringLiteral("mode"), QStringLiteral("keep_warm")}
+        });
+    });
+    connect(stopBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_cooker"), {
+            {QStringLiteral("power"), false}
+        });
+    });
+}
+
+void DeviceControlPage::buildFridgePanel()
+{
+    auto *page = new QWidget(m_controlStack);
+    auto *lay = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 4, 0, 0);
+
+    auto *box = new QGroupBox(QStringLiteral("厨房智能冰箱温控与模式调节"), page);
+    auto *form = new QFormLayout(box);
+    form->setSpacing(10);
+
+    m_fridgePowerChk = new QCheckBox(QStringLiteral("开启冰箱制冷运行"), box);
+    form->addRow(QStringLiteral("电源开关:"), m_fridgePowerChk);
+
+    m_fridgeTempSpin = new QDoubleSpinBox(box);
+    m_fridgeTempSpin->setRange(2.0, 8.0);
+    m_fridgeTempSpin->setSingleStep(0.5);
+    m_fridgeTempSpin->setValue(4.0);
+    m_fridgeTempSpin->setSuffix(QStringLiteral(" ℃"));
+    form->addRow(QStringLiteral("冷藏室温度:"), m_fridgeTempSpin);
+
+    m_freezerTempSpin = new QDoubleSpinBox(box);
+    m_freezerTempSpin->setRange(-24.0, -16.0);
+    m_freezerTempSpin->setSingleStep(1.0);
+    m_freezerTempSpin->setValue(-18.0);
+    m_freezerTempSpin->setSuffix(QStringLiteral(" ℃"));
+    form->addRow(QStringLiteral("冷冻室温度:"), m_freezerTempSpin);
+
+    m_fridgeModeCombo = new QComboBox(box);
+    m_fridgeModeCombo->addItem(QStringLiteral("智能模式 (smart)"), QStringLiteral("smart"));
+    m_fridgeModeCombo->addItem(QStringLiteral("节能模式 (eco)"), QStringLiteral("eco"));
+    m_fridgeModeCombo->addItem(QStringLiteral("速冷模式 (quick_cool)"), QStringLiteral("quick_cool"));
+    m_fridgeModeCombo->addItem(QStringLiteral("假日模式 (holiday)"), QStringLiteral("holiday"));
+    form->addRow(QStringLiteral("运行模式:"), m_fridgeModeCombo);
+
+    m_fridgeStatsLabel = new QLabel(QStringLiteral("实时功率: 88.0 W | 累计运行: 128.0 h"), box);
+    m_fridgeStatsLabel->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
+    form->addRow(QStringLiteral("运行参数:"), m_fridgeStatsLabel);
+
+    auto *applyBtn = new QPushButton(QStringLiteral("下发冰箱温控与模式设置"), box);
+    form->addRow(applyBtn);
+
+    lay->addWidget(box);
+    lay->addStretch();
+    m_controlStack->addWidget(page);
+
+    connect(applyBtn, &QPushButton::clicked, this, [this]() {
+        if (m_selectedDeviceId.isEmpty()) return;
+        m_controller->sendDeviceCommand(m_selectedDeviceId, QStringLiteral("set_fridge"), {
+            {QStringLiteral("power"), m_fridgePowerChk->isChecked()},
+            {QStringLiteral("fridge_temp"), m_fridgeTempSpin->value()},
+            {QStringLiteral("freezer_temp"), m_freezerTempSpin->value()},
+            {QStringLiteral("mode"), m_fridgeModeCombo->currentData().toString()}
+        });
+    });
+}
+
 void DeviceControlPage::syncAllDevices()
 {
     m_model.setDevices(m_controller->allDevices());
@@ -651,6 +862,16 @@ void DeviceControlPage::updateDetailPanel(const DeviceInfo &d)
 {
     m_detailDot->setStatus(d.status);
     m_detailName->setText(d.name);
+    if (!d.isControllableAppliance()) {
+        m_detailPowerBadge->setText(QStringLiteral("传感器 · %1").arg(d.powerStateText()));
+        m_detailPowerBadge->setStyleSheet(QStringLiteral("padding: 3px 10px; border-radius: 10px; background: #dbeafe; color: #1d4ed8; font-size: 12px; font-weight: 600;"));
+    } else if (d.isApplianceOn()) {
+        m_detailPowerBadge->setText(QStringLiteral("当前状态：%1").arg(d.powerStateText()));
+        m_detailPowerBadge->setStyleSheet(QStringLiteral("padding: 3px 10px; border-radius: 10px; background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 700;"));
+    } else {
+        m_detailPowerBadge->setText(QStringLiteral("当前状态：%1").arg(d.powerStateText()));
+        m_detailPowerBadge->setStyleSheet(QStringLiteral("padding: 3px 10px; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 600;"));
+    }
     m_detailMeta->setText(QStringLiteral("ID: %1 | 房间: %2 | 类型: %3 | 信号: %4 dBm | 健康度: %5%")
                               .arg(d.deviceId, d.room, deviceTypeDisplayName(d.type))
                               .arg(d.rssi).arg(d.healthScore));
@@ -767,6 +988,58 @@ void DeviceControlPage::updateDetailPanel(const DeviceInfo &d)
         m_petFoodBar->setValue(qBound(0, qRound(food), 100));
         m_petFoodBar->setFormat(QStringLiteral("余粮 %1%").arg(food, 0, 'f', 1));
         m_petInfoLabel->setText(QStringLiteral("宠物档案: %1 | 今日累计投喂 %2 次").arg(pet).arg(cnt));
+    } else if (d.type == DeviceType::Dishwasher) {
+        m_controlStack->setCurrentIndex(9);
+        const bool loaded = d.state.value(QStringLiteral("dishes_loaded")).toBool(false);
+        const bool on = d.state.value(QStringLiteral("power")).toBool(false);
+        const QString mode = d.state.value(QStringLiteral("mode")).toString(QStringLiteral("standard"));
+        const int rem = d.state.value(QStringLiteral("remaining_min")).toInt(0);
+        const double pw = d.state.value(QStringLiteral("power_w")).toDouble(2.0);
+        m_dishLoadedLabel->setText(loaded
+            ? QStringLiteral("已放入碗筷（允许远程启动清洗）")
+            : QStringLiteral("未放入碗筷（请先放入碗筷后再远程启动）"));
+        m_dishLoadedLabel->setStyleSheet(loaded
+            ? QStringLiteral("font-weight: 700; color: #15803d;")
+            : QStringLiteral("font-weight: 600; color: #b45309;"));
+        m_dishStatusLabel->setText(on
+            ? QStringLiteral("运行中(%1) | 剩余 %2 min | 功率 %3 W").arg(mode).arg(rem).arg(pw, 0, 'f', 1)
+            : QStringLiteral("待机中 | 累计运行 %1 h | 功率 %2 W").arg(d.runtimeHours, 0, 'f', 1).arg(pw, 0, 'f', 1));
+        const int mIdx = m_dishModeCombo->findData(mode);
+        if (mIdx >= 0) m_dishModeCombo->setCurrentIndex(mIdx);
+    } else if (d.type == DeviceType::RiceCooker) {
+        m_controlStack->setCurrentIndex(10);
+        const bool on = d.state.value(QStringLiteral("power")).toBool(false);
+        const QString stage = d.state.value(QStringLiteral("stage")).toString(QStringLiteral("idle"));
+        const QString mode = d.state.value(QStringLiteral("mode")).toString(QStringLiteral("cook"));
+        const double temp = d.state.value(QStringLiteral("inner_temp")).toDouble(26.5);
+        const int rem = d.state.value(QStringLiteral("remaining_min")).toInt(0);
+        const double pw = d.state.value(QStringLiteral("power_w")).toDouble(1.5);
+        if (!on) {
+            m_cookerStageLabel->setText(QStringLiteral("当前阶段: 已关闭 / 待机"));
+            m_cookerStageLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #64748b;"));
+        } else if (stage == QStringLiteral("keep_warm")) {
+            m_cookerStageLabel->setText(QStringLiteral("当前阶段: 保温中 (65℃ 恒温)"));
+            m_cookerStageLabel->setStyleSheet(QStringLiteral("font-weight: 700; color: #d97706;"));
+        } else {
+            m_cookerStageLabel->setText(QStringLiteral("当前阶段: 远程加热煮饭中 (%1)").arg(mode));
+            m_cookerStageLabel->setStyleSheet(QStringLiteral("font-weight: 700; color: #dc2626;"));
+        }
+        m_cookerTempBar->setValue(qBound(20, qRound(temp), 105));
+        m_cookerTempBar->setFormat(QStringLiteral("内胆温度 %1 ℃").arg(temp, 0, 'f', 1));
+        m_cookerStatsLabel->setText(QStringLiteral("剩余时间: %1 min | 实时功率: %2 W | 累计 %3 h")
+                                         .arg(rem).arg(pw, 0, 'f', 1).arg(d.runtimeHours, 0, 'f', 1));
+        const int mIdx = m_cookerModeCombo->findData(mode);
+        if (mIdx >= 0) m_cookerModeCombo->setCurrentIndex(mIdx);
+    } else if (d.type == DeviceType::Fridge) {
+        m_controlStack->setCurrentIndex(11);
+        m_fridgePowerChk->setChecked(d.state.value(QStringLiteral("power")).toBool(true));
+        m_fridgeTempSpin->setValue(d.state.value(QStringLiteral("fridge_temp")).toDouble(4.0));
+        m_freezerTempSpin->setValue(d.state.value(QStringLiteral("freezer_temp")).toDouble(-18.0));
+        const int mIdx = m_fridgeModeCombo->findData(d.state.value(QStringLiteral("mode")).toString(QStringLiteral("smart")));
+        if (mIdx >= 0) m_fridgeModeCombo->setCurrentIndex(mIdx);
+        const double pw = d.state.value(QStringLiteral("power_w")).toDouble(88.0);
+        m_fridgeStatsLabel->setText(QStringLiteral("实时功率: %1 W | 累计运行: %2 h")
+                                        .arg(pw, 0, 'f', 1).arg(d.runtimeHours, 0, 'f', 1));
     } else {
         m_controlStack->setCurrentIndex(0);
         m_genericInfoLabel->setText(QStringLiteral("设备实时状态摘要：\n%1\n\n（更多专属控制面板将在后续模块中持续装配）")

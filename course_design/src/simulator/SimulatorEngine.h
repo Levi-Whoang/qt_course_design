@@ -4,6 +4,7 @@
 #include "common/ProtocolMessage.h"
 #include "simulator/VirtualDevice.h"
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QTcpSocket>
@@ -68,6 +69,7 @@ private slots:
 
 private:
     void registerAllEnabledDevices();
+    void recalculateRoomPowerMeters(double deltaSec, const QString &onlyRoom = QString(), bool pushImmediately = false);
     void sendMessage(const ProtocolMessage &msg, const QString &note);
     void handleIncomingCommand(const ProtocolMessage &cmdMsg);
 
@@ -89,6 +91,7 @@ private:
 
     bool m_recording = false;
     QList<QByteArray> m_recordedFrames;
+    QHash<QString, qint64> m_manualPowerHoldUntilMs;
 };
 
 } // namespace SmartHome

@@ -25,6 +25,7 @@ private slots:
     void onSecurityStateChanged(bool armed);
     void onAcknowledgeSelected();
     void onCloseSelected();
+    void onResolveAll();
 
 private:
     void setupUi();

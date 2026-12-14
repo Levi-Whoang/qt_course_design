@@ -38,6 +38,9 @@ struct VirtualDevice {
     // Check if an ongoing timed action (like curtain motion or irrigation) finished
     bool checkTimedCompletion(qint64 nowMs);
 
+    // Compute realistic instant electrical wattage (W) based on current state
+    double computeCurrentPowerW() const;
+
     QJsonObject buildTelemetryPayload() const;
     static QList<VirtualDevice> createDefaultHomeDevices();
 };

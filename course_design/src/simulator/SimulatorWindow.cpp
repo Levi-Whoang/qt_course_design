@@ -105,6 +105,7 @@ void SimulatorWindow::setupUi()
     auto *overloadBtn = new QPushButton(QStringLiteral("触发客厅过载功率"), overrideBox);
     auto *doorTriggerBtn = new QPushButton(QStringLiteral("触发门磁开门"), overrideBox);
     auto *pirTriggerBtn = new QPushButton(QStringLiteral("触发PIR移动"), overrideBox);
+    auto *dishesLoadedChk = new QCheckBox(QStringLiteral("洗碗机已放入碗筷"), overrideBox);
 
     ovLayout->addWidget(m_envDeviceCombo);
     ovLayout->addWidget(new QLabel(QStringLiteral("温:"), overrideBox));
@@ -119,6 +120,7 @@ void SimulatorWindow::setupUi()
     ovLayout->addWidget(overloadBtn);
     ovLayout->addWidget(doorTriggerBtn);
     ovLayout->addWidget(pirTriggerBtn);
+    ovLayout->addWidget(dishesLoadedChk);
     root->addWidget(overrideBox);
 
     // 2.5 Fault Injection & Recording/Playback Bar (Topic 12)
@@ -203,6 +205,9 @@ void SimulatorWindow::setupUi()
     });
     connect(pirTriggerBtn, &QPushButton::clicked, this, [this]() {
         m_engine.triggerSecurityEvent(QStringLiteral("pir_bedroom_01"), true);
+    });
+    connect(dishesLoadedChk, &QCheckBox::toggled, this, [this](bool loaded) {
+        m_engine.setDeviceStateValue(QStringLiteral("dishwasher_kitchen_01"), QStringLiteral("dishes_loaded"), loaded, true);
     });
 
     connect(m_dropAckChk, &QCheckBox::toggled, this, &SimulatorWindow::onFaultConfigChanged);

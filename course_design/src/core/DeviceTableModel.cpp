@@ -37,6 +37,7 @@ QVariant DeviceTableModel::data(const QModelIndex &index, int role) const
     if (role == Qt::DisplayRole) {
         switch (index.column()) {
         case ColStatus: return QStringLiteral("● ") + deviceStatusDisplayName(d.status);
+        case ColPower: return d.powerStateText();
         case ColName: return d.name;
         case ColRoom: return d.room;
         case ColType: return deviceTypeDisplayName(d.type);
@@ -59,19 +60,27 @@ QVariant DeviceTableModel::data(const QModelIndex &index, int role) const
             default: return QBrush(QColor(QStringLiteral("#64748b")));
             }
         }
+        if (index.column() == ColPower) {
+            if (!d.isControllableAppliance()) {
+                return QBrush(QColor(QStringLiteral("#2563eb")));
+            }
+            return d.isApplianceOn()
+                ? QBrush(QColor(QStringLiteral("#15803d")))
+                : QBrush(QColor(QStringLiteral("#64748b")));
+        }
         if (index.column() == ColHealth && d.healthScore < 70) {
             return QBrush(QColor(QStringLiteral("#dc2626")));
         }
     }
 
-    if (role == Qt::FontRole && (index.column() == ColStatus || index.column() == ColName)) {
+    if (role == Qt::FontRole && (index.column() == ColStatus || index.column() == ColPower || index.column() == ColName)) {
         QFont f;
         f.setBold(true);
         return f;
     }
 
     if (role == Qt::TextAlignmentRole) {
-        if (index.column() == ColHealth || index.column() == ColLastSeen || index.column() == ColRoom) {
+        if (index.column() == ColPower || index.column() == ColHealth || index.column() == ColLastSeen || index.column() == ColRoom) {
             return int(Qt::AlignCenter);
         }
     }
@@ -85,7 +94,8 @@ QVariant DeviceTableModel::headerData(int section, Qt::Orientation orientation, 
         return {};
     }
     switch (section) {
-    case ColStatus: return QStringLiteral("状态");
+    case ColStatus: return QStringLiteral("连接");
+    case ColPower: return QStringLiteral("开关状态");
     case ColName: return QStringLiteral("设备名称");
     case ColRoom: return QStringLiteral("所属房间");
     case ColType: return QStringLiteral("设备类型");

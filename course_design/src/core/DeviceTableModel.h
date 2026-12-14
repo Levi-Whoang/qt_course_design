@@ -14,6 +14,7 @@ class DeviceTableModel : public QAbstractTableModel {
 public:
     enum Column {
         ColStatus = 0,
+        ColPower,
         ColName,
         ColRoom,
         ColType,

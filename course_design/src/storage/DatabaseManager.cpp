@@ -169,6 +169,13 @@ bool DatabaseManager::initSchema(QString *errorOut)
             return false;
         }
     }
+    // Migrate legacy dining-room pet feeder record and overly-frequent irrigation rule on existing DBs
+    q.exec(QStringLiteral("DELETE FROM devices WHERE device_id = 'pet_dining_01' AND room = '餐厅';"));
+    q.exec(QStringLiteral(
+        "UPDATE automation_rules "
+        "SET name = '阳台盆栽每日定时灌溉（一天一次）', trigger_type = 'schedule', "
+        "    schedule_time = '08:00', cooldown_sec = 86400 "
+        "WHERE rule_id = 'rule_plant_dry' AND cooldown_sec <= 60;"));
     return true;
 }
 
@@ -378,6 +385,19 @@ bool DatabaseManager::updateAlertStatus(qint64 alertId, AlertStatus status, cons
     q.bindValue(QStringLiteral(":u"), QDateTime::currentMSecsSinceEpoch());
     q.bindValue(QStringLiteral(":id"), alertId);
     return q.exec();
+}
+
+int DatabaseManager::closeAllOpenAlerts(const QString &remark)
+{
+    if (!isOpen()) return 0;
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral(
+        "UPDATE alerts SET status = 'closed', remark = CASE WHEN remark IS NULL OR remark = '' THEN :rem ELSE remark END, "
+        "updated_at_ms = :u WHERE status != 'closed';"));
+    q.bindValue(QStringLiteral(":rem"), remark);
+    q.bindValue(QStringLiteral(":u"), QDateTime::currentMSecsSinceEpoch());
+    if (!q.exec()) return 0;
+    return q.numRowsAffected();
 }
 
 QList<AlertRecord> DatabaseManager::loadAlerts(int limit)
@@ -686,20 +706,18 @@ void DatabaseManager::ensureDefaultRules()
     highLuxCurtain.targetParams = QJsonObject{{QStringLiteral("position"), 20}, {QStringLiteral("source"), QStringLiteral("auto")}};
     upsertRule(highLuxCurtain);
 
-    AutomationRule drySoil;
-    drySoil.ruleId = QStringLiteral("rule_plant_dry");
-    drySoil.name = QStringLiteral("阳台盆栽缺水自动灌溉");
-    drySoil.enabled = true;
-    drySoil.triggerType = QStringLiteral("threshold");
-    drySoil.room = QStringLiteral("阳台");
-    drySoil.metric = QStringLiteral("soil_moisture");
-    drySoil.op = QStringLiteral("<");
-    drySoil.threshold = 30.0;
-    drySoil.cooldownSec = 30;
-    drySoil.targetDeviceId = QStringLiteral("plant_balcony_01");
-    drySoil.targetCommand = QStringLiteral("irrigate");
-    drySoil.targetParams = QJsonObject{{QStringLiteral("duration_sec"), 5}};
-    upsertRule(drySoil);
+    AutomationRule dailyIrrigation;
+    dailyIrrigation.ruleId = QStringLiteral("rule_plant_dry");
+    dailyIrrigation.name = QStringLiteral("阳台盆栽每日定时灌溉（一天一次）");
+    dailyIrrigation.enabled = true;
+    dailyIrrigation.triggerType = QStringLiteral("schedule");
+    dailyIrrigation.room = QStringLiteral("阳台");
+    dailyIrrigation.scheduleTime = QStringLiteral("08:00");
+    dailyIrrigation.cooldownSec = 86400;
+    dailyIrrigation.targetDeviceId = QStringLiteral("plant_balcony_01");
+    dailyIrrigation.targetCommand = QStringLiteral("irrigate");
+    dailyIrrigation.targetParams = QJsonObject{{QStringLiteral("pump_on"), true}, {QStringLiteral("duration_sec"), 5}};
+    upsertRule(dailyIrrigation);
 }
 
 bool DatabaseManager::exportTelemetryCsv(const QString &filePath,
